@@ -43,6 +43,9 @@ beforeAll(async () => {
   setAuthorization(world.owner.session);
   const pdf = await uploadDocument(world.datasetId, thirteenPagePdf("thirteen.pdf"));
   pdfId = pdf.id;
+  await waitUntil(async () => (await getDocument(world.datasetId, pdfId)).pagesTotal === 13, {
+    describe: "the native service to count all 13 PDF pages",
+  });
   await updateDocumentSettings(world.datasetId, pdfId, { chunkTokenNum: PDF_CHUNK_TOKENS });
   const text = await uploadDocument(world.datasetId, textFile(3, "notes.txt"));
   textId = text.id;
@@ -84,19 +87,21 @@ describe("live chunk inspector (UI-16, UI-17)", () => {
     expect((size?.width ?? 1) / (size?.height ?? 1)).toBeCloseTo(PDF_ASPECT, 2);
 
     await user.click(within(cards()[0]).getByTestId("chunk-select"));
-    const box = await screen.findByTestId("preview-box");
-    const left = percentOf(box.style.left);
-    const top = percentOf(box.style.top);
-    const width = percentOf(box.style.width);
-    const height = percentOf(box.style.height);
-    expect(width).toBeGreaterThan(0);
-    expect(height).toBeGreaterThan(0);
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(left + width).toBeLessThanOrEqual(100.01);
-    expect(top + height).toBeLessThanOrEqual(100.01);
-    // The box is drawn inside the wrapper that holds the image, so it moves with it.
-    expect(box.parentElement).toBe(screen.getByTestId("preview-image").parentElement);
+    const boxes = await screen.findAllByTestId("preview-box");
+    const imageWrapper = screen.getByTestId("preview-image").parentElement;
+    for (const box of boxes) {
+      const left = percentOf(box.style.left);
+      const top = percentOf(box.style.top);
+      const width = percentOf(box.style.width);
+      const height = percentOf(box.style.height);
+      expect(width).toBeGreaterThan(0);
+      expect(height).toBeGreaterThan(0);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(left + width).toBeLessThanOrEqual(100.01);
+      expect(top + height).toBeLessThanOrEqual(100.01);
+      expect(box.parentElement).toBe(imageWrapper);
+    }
 
     // Page 13 is on the second list page: 26 chunks, 20 to a page.
     await user.click(within(screen.getByRole("navigation", { name: "Chunk pages" })).getByRole("button", { name: "Next" }));
