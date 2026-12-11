@@ -2,6 +2,7 @@
 import math
 import pytest
 from rag.parsers.types import ParsedBlock
+from test.helpers.app import memory_settings
 
 pytestmark = pytest.mark.unit
 
@@ -79,7 +80,8 @@ def test_retriever_consumes_tag_cosine_and_pagerank_before_and_after_rerank():
 
 
 @pytest.mark.parametrize("method,path",[("GET","/api/v1/datasets/<dataset_id>/tags"),("DELETE","/api/v1/datasets/<dataset_id>/tags"),("GET","/api/v1/datasets/tags/aggregation")])
-def test_tag_route_has_an_actual_private_handler(method,path):
+def test_tag_route_has_an_actual_private_handler(method, path):
     from api.apps import create_app
-    app=create_app()
-    assert any(rule.rule==path and method in rule.methods for rule in app.url_map.iter_rules()),"Tag service route is missing"
+
+    app = create_app(memory_settings())
+    assert any(rule.rule == path and method in rule.methods for rule in app.url_map.iter_rules()), "Tag service route is missing"

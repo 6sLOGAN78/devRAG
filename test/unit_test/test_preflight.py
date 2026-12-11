@@ -203,7 +203,11 @@ def _key_checkout(tmp_path: Path, dotenv: str | None) -> tuple[Path, dict[str, s
 
 
 def _key_run(root: Path, env: dict[str, str], **extra: str) -> subprocess.CompletedProcess[str]:
-    inherited = {key: value for key, value in os.environ.items() if not key.startswith(("PREFLIGHT_", "OPENROUTER_"))}
+    inherited = {
+        key: value
+        for key, value in os.environ.items()
+        if key != "COMPOSE_PROFILES" and not key.startswith(("PREFLIGHT_", "OPENROUTER_"))
+    }
     return subprocess.run([str(root / "scripts" / "preflight.sh")], capture_output=True, text=True, env={**inherited, **LOOSE, **env, **extra}, check=False, cwd=root)
 
 

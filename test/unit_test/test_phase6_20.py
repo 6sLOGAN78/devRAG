@@ -4,6 +4,7 @@ import json
 import pytest
 
 from api.db.models.knowledge import Document
+from test.helpers.app import memory_settings
 
 pytestmark = pytest.mark.unit
 
@@ -98,5 +99,5 @@ def test_metadata_configuration_schema_is_typed_and_bounded():
 def test_metadata_routes_have_private_handlers(method, path):
     from api.apps import create_app
 
-    app = create_app()
+    app = create_app(memory_settings())
     assert any(rule.rule == path and method in rule.methods for rule in app.url_map.iter_rules())

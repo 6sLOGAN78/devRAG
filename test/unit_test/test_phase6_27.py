@@ -1,7 +1,6 @@
 """OCR model capability, PaddleOCR and Mistral drivers, selection and routing (Plan 06-27). Providers here exist only inside this file."""
 
 import base64
-import dataclasses
 import json
 import logging
 from types import SimpleNamespace
@@ -13,9 +12,10 @@ from api.db.services import llm_service, model_defaults_service, provider_servic
 from api.db.services.parser_config import validate_parser_config
 from api.db.services.service_errors import ServiceError
 from common.model_capabilities import TYPE_BITS, legacy_types, legacy_union, types_for_bits
-from common.settings import LlmSettings, get_settings
+from common.settings import LlmSettings
 from rag.llm import PROVIDER_SPECS, UnknownProvider, resolve_provider
 from rag.llm.errors import LLMErrorCode, ModelException
+from test.helpers.app import memory_settings
 
 pytestmark = pytest.mark.unit
 
@@ -335,9 +335,7 @@ def _bundle(monkeypatch, provider="Mistral", model="mistral-ocr-2505", transport
     monkeypatch.setattr(llm_service.tenant_llm_service, "internal_hosts", lambda settings: ())
     used = []
     monkeypatch.setattr(llm_service.tenant_llm_service, "add_used_tokens", lambda *args: used.append(args))
-    settings = get_settings()
-    settings = dataclasses.replace(settings, llm=dataclasses.replace(settings.llm, allow_private_base_urls=False))
-    bundle = llm_service.LLMBundle("a" * 32, f"{model}@{provider}", "ocr", settings=settings)
+    bundle = llm_service.LLMBundle("a" * 32, f"{model}@{provider}", "ocr", settings=memory_settings())
     if transport is not None:
         bundle._driver._transport, bundle._driver._resolve = transport, PUBLIC
     return bundle, used
@@ -364,7 +362,7 @@ def test_llm_bundle_maps_provider_failures_to_service_errors_without_the_key(mon
 def test_a_vision_model_is_not_an_ocr_model(monkeypatch):
     monkeypatch.setattr(llm_service.tenant_llm_service, "get_credential", lambda llm, tenant, ref, model_type=None: None)
     with pytest.raises(ServiceError) as error:
-        llm_service.LLMBundle("a" * 32, "gpt-4o@OpenAI", "ocr")
+        llm_service.LLMBundle("a" * 32, "gpt-4o@OpenAI", "ocr", settings=memory_settings())
     assert error.value.reason == "model_unavailable"
 
 
