@@ -80,6 +80,7 @@ class FakeProvider:
     _loop: asyncio.AbstractEventLoop | None = None
     _release: asyncio.Event | None = None
     _chat_gate: asyncio.Event | None = None
+    ocr_jobs: dict[str, dict[str, Any]] = field(default_factory=dict)  # plan 06-27: PaddleOCR-shaped jobs by id
     secondary: FakeProvider | None = None  # stack mode only: the second listener, same recorder
 
     @property
@@ -277,7 +278,9 @@ def build_app(state: FakeProvider) -> Quart:
 
     @app.before_request
     async def record() -> None:
-        body = await request.get_json(force=True, silent=True)
+        # A forced JSON read drains a multipart upload before its route can parse the form (PaddleOCR jobs), so leave those bodies alone.
+        multipart = (request.mimetype or "").startswith("multipart/")
+        body = None if multipart else await request.get_json(force=True, silent=True)
         state.requests.append(Recorded(request.method, request.path, dict(request.args), {k.lower(): v for k, v in request.headers}, body, state.port))
 
     @app.get("/health")
@@ -381,6 +384,67 @@ def build_app(state: FakeProvider) -> Quart:
     @app.post("/scripted/<name>/api/v1/rerank")
     async def scripted_openrouter_rerank(name: str) -> Response:
         return await openrouter_answer(name)
+
+    # Plan 06-27: PaddleOCR job and Mistral OCR shaped answers. Test-only; the planted text and the 2x pixel canvas are fixed so tests assert exact facts.
+    ocr_title, ocr_body = "Lighthouse 52", "Owner 73 keeps the light."
+
+    def pdf_pages(raw: bytes) -> int:
+        return max(1, len(re.findall(rb"/Type\s*/Page(?![a-z])", raw)))
+
+    @app.post("/v1/ocr")
+    async def mistral_ocr() -> Response:
+        body = await request.get_json(force=True, silent=True) or {}
+        model = str(body.get("model", ""))
+        failure = _scripted_failure(state, model)
+        if failure is not None:
+            return failure
+        wanted = body.get("pages") if isinstance(body.get("pages"), list) else [0]
+        pages = []
+        for index in wanted:
+            markdown = f"# {ocr_title}\n\n{ocr_body}\n\n| Name | Value |\n| --- | --- |\n| Owner | 73 |" if index == 0 else f"Page {index + 1} text"
+            pages.append({"index": index, "markdown": markdown, "images": [], "dimensions": {"dpi": 200, "height": 1684, "width": 1190}})
+        return _json({"pages": pages, "model": model, "usage_info": {"pages_processed": len(pages), "doc_size_bytes": 1}})
+
+    @app.post("/api/v2/ocr/jobs")
+    async def paddle_submit() -> Response:
+        form, files = await request.form, await request.files
+        model = str(form.get("model", ""))
+        failure = _scripted_failure(state, model)
+        if failure is not None:
+            return failure
+        upload = files.get("file")
+        raw = upload.read() if upload is not None else b""
+        job = f"job-{len(state.ocr_jobs) + 1}"
+        state.ocr_jobs[job] = {"model": model, "pages": pdf_pages(raw), "polls": 0}
+        return _json({"data": {"jobId": job}})
+
+    @app.get("/api/v2/ocr/jobs/<job>")
+    async def paddle_status(job: str) -> Response:
+        entry = state.ocr_jobs.get(job)
+        if entry is None:
+            return _json({"error": {"message": "unknown job"}}, 404)
+        entry["polls"] += 1
+        if entry["model"] == "fake-ocr-stuck":
+            return _json({"data": {"jobId": job, "state": "running", "errorMsg": ""}})
+        if entry["model"] == "fake-ocr-failed":
+            return _json({"data": {"jobId": job, "state": "failed", "errorMsg": "scripted OCR failure"}})
+        if entry["polls"] < 2:
+            return _json({"data": {"jobId": job, "state": "running", "errorMsg": ""}})
+        return _json({"data": {"jobId": job, "state": "done", "errorMsg": "", "resultUrl": {"jsonUrl": f"{request.host_url}ocr-results/{job}.jsonl"}}})
+
+    @app.get("/ocr-results/<job>.jsonl")
+    async def paddle_result(job: str) -> Response:
+        entry = state.ocr_jobs.get(job)
+        if entry is None:
+            return _json({"error": {"message": "unknown job"}}, 404)
+        lines = []
+        for number in range(entry["pages"]):
+            blocks = [{"block_label": "doc_title", "block_content": ocr_title, "block_bbox": [200, 200, 800, 280], "block_order": 1},
+                      {"block_label": "text", "block_content": ocr_body, "block_bbox": [200, 320, 1000, 400], "block_order": 2},
+                      {"block_label": "table", "block_content": "<table><tr><td>Owner</td><td>73</td></tr></table>", "block_bbox": [200, 440, 800, 600], "block_order": 3}] if number == 0 else [
+                      {"block_label": "text", "block_content": f"Page {number + 1} text", "block_bbox": [200, 200, 800, 280], "block_order": 1}]
+            lines.append(json.dumps({"result": {"layoutParsingResults": [{"prunedResult": {"width": 1190, "height": 1684, "parsing_res_list": blocks}, "markdown": {"text": "x"}}]}}))
+        return Response("\n".join(lines), mimetype="application/jsonl")
 
     @app.post("/slow/v1/chat/completions")
     async def slow_chat() -> Response:

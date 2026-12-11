@@ -52,6 +52,7 @@ export interface DatasetParserConfig {
   asrModel?: string;
   audioLanguage?: string;
   imageModel?: string;
+  ocrModel?: string;
   pictureOcrOnly?: boolean;
   chunkTokenNum: number;
   delimiter: string;
@@ -159,6 +160,7 @@ function toParserConfig(raw: unknown): DatasetParserConfig {
     ...(dto.asr_model !== undefined ? {asrModel:text(dto.asr_model)} : {}),
     ...(dto.audio_language !== undefined ? {audioLanguage:text(dto.audio_language)} : {}),
     ...(dto.image_model !== undefined ? {imageModel:text(dto.image_model)} : {}),
+    ...(dto.ocr_model !== undefined ? {ocrModel:text(dto.ocr_model)} : {}),
     ...(dto.picture_ocr_only !== undefined ? {pictureOcrOnly:dto.picture_ocr_only===true} : {}),
     ...(typeof dto.layout_recognize === "boolean" || typeof dto.layout_recognize === "string" ? { layoutRecognize: dto.layout_recognize } : {}),
     ...(dto.pages !== undefined ? { pages: pageRangesOf(dto.pages) } : {}),
@@ -251,6 +253,7 @@ export type DatasetChunkingInput = Partial<{
   asrModel?: string;
   audioLanguage?: string;
   imageModel: string;
+  ocrModel?: string;
   pictureOcrOnly: boolean;
   parserId: string;
   chunkTokenNum: number;
@@ -284,6 +287,7 @@ export async function updateDatasetChunking(id: string, input: DatasetChunkingIn
   if (input.asrModel !== undefined) config.asr_model = input.asrModel;
   if (input.audioLanguage !== undefined) config.audio_language = input.audioLanguage || null;
   if (input.imageModel !== undefined) config.image_model = input.imageModel;
+  if (input.ocrModel !== undefined) config.ocr_model = input.ocrModel;
   if (input.pictureOcrOnly !== undefined) config.picture_ocr_only = input.pictureOcrOnly;
   if (input.layoutRecognize !== undefined) config.layout_recognize = input.layoutRecognize;
   if (input.pages !== undefined) config.pages = input.pages;

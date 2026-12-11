@@ -2,12 +2,47 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 from common.settings import Settings
 from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
+
+
+OCR_BACKENDS = frozenset({"paddleocr", "mistral"})
+
+
+def _parse_with_ocr(source: SourceFile, report: ParseReport, backend: str, page_range: tuple[int, int] | None,
+                    limits: ParseLimits | None, settings: Settings | None, ocr: Callable[..., list[ParsedBlock]] | None) -> list[ParsedBlock]:
+    """A tenant OCR model reads the whole PDF; page sizes come from DeepDoc. No operation supplied or no DeepDoc: refuse, never fall back."""
+    from rag.parsers.deepdoc_client import DeepDocClient, NativeUnavailable
+    from rag.parsers.errors import FileTooLarge
+
+    if ocr is None or settings is None or not settings.deepdoc.url:
+        raise NativeUnavailable()
+    limit = limits or ParseLimits()
+    info = DeepDocClient(settings.deepdoc).document_info(source.path, page_sizes=True)
+    raw = info.get("page_sizes")
+    total = info["pages_total"]
+    if not isinstance(raw, dict) or len(raw) != total or not 1 <= total <= limit.max_pages:
+        raise NativeUnavailable()
+    try:
+        sizes = {int(key): (float(value[0]), float(value[1])) for key, value in raw.items()}
+    except (TypeError, ValueError, IndexError):
+        raise NativeUnavailable() from None
+    start, end = page_range if page_range is not None else (0, total)
+    selected = set(range(max(0, start) + 1, min(total, end) + 1))
+    if set(sizes) != set(range(1, total + 1)) or not selected:
+        raise NativeUnavailable()
+    blocks = ocr(source.path.read_bytes(), sizes, selected)
+    text_bytes = sum(len(block.text.encode()) for block in blocks)
+    if text_bytes > limit.max_text_bytes:
+        raise FileTooLarge()
+    with_text = {page for block in blocks if block.text.strip() for page in block.page_sizes}
+    report.pages_total, report.pages_without_text = len(selected), len(selected - with_text)
+    report.layout_backend, report.layout_regions = backend, len(blocks)
+    return blocks
 
 
 def _native():
@@ -33,7 +68,10 @@ def count_pages(path: Path, *, settings: Settings | None = None) -> int:
 
 def parse(source: SourceFile, report: ParseReport, *, page_range: tuple[int, int] | None = None,
           limits: ParseLimits | None = None, settings: Settings | None = None,
-          parser_config: dict[str, Any] | None = None) -> Iterator[ParsedBlock]:
+          parser_config: dict[str, Any] | None = None, ocr: Callable[..., list[ParsedBlock]] | None = None) -> Iterator[ParsedBlock]:
+    backend = (parser_config or {}).get("layout_recognize")
+    if backend in OCR_BACKENDS:
+        return iter(_parse_with_ocr(source, report, backend, page_range, limits, settings, ocr))
     if settings is not None and settings.deepdoc.url:
         from rag.parsers.deepdoc_client import DeepDocClient
 

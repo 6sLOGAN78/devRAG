@@ -1,0 +1,18 @@
+{
+  "models": {
+    "type": { "ocr": "OCR" },
+    "defaults": { "ocr": "Default OCR model" },
+    "field": { "ocrModel": "OCR model id" },
+    "provider": {
+      "paddleocr": { "description": "Cloud or self-hosted PaddleOCR jobs for scanned pages. Needs your key and an exact model id." },
+      "mistral": { "description": "Mistral OCR for scanned pages. Needs your key and an exact dated model id, not a latest alias." }
+    }
+  },
+  "datasets": { "chunking": {
+    "ocrModel": "OCR model",
+    "ocrModelHelp": "Pages are read with the selected {{name}} model. Empty selection uses your workspace default OCR model.",
+    "ocrModelMissing": "Choose an OCR model in workspace settings.",
+    "field": { "paddleocr": "PaddleOCR (your OCR model)", "mistral": "Mistral OCR (your OCR model)" }
+  } },
+  "errors": { "model": { "idPinned": "Use an exact model id, not a latest alias." } }
+}

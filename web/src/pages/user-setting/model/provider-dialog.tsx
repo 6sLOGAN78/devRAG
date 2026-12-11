@@ -70,6 +70,7 @@ function ProviderField({ name, label, testId, busy, help, secret = false, url = 
 /** The models a set up sends: whichever of the chat and embedding fields were filled. */
 function setupModels(values: ProviderFormValues, spec: ProviderSpec): RegisteredModel[] {
   if(spec.slug === "deepdoc") return [{name:"faster-whisper-tiny",type:"asr"}];
+  if (spec.ocr) return values.chatModel.trim() === "" ? [] : [{ name: values.chatModel.trim(), type: "ocr" }];
   const models: RegisteredModel[] = [];
   if (values.chatModel.trim() !== "") models.push({ name: values.chatModel.trim(), type: "chat" });
   if (values.embeddingModel.trim() !== "") models.push({ name: values.embeddingModel.trim(), type: "embedding" });
@@ -79,7 +80,7 @@ function setupModels(values: ProviderFormValues, spec: ProviderSpec): Registered
 /** True when a default of a type the call just added is still unset: the toast then points at the defaults. */
 function lacksDefault(models: RegisteredModel[], defaults: { chat: string; embedding: string } | undefined): boolean {
   if (defaults === undefined) return false;
-  return models.some((model) => (model.type === "chat" ? defaults.chat === "" : defaults.embedding === ""));
+  return models.some((model) => (model.type === "chat" ? defaults.chat === "" : model.type === "embedding" ? defaults.embedding === "" : false));
 }
 
 interface FormProps extends Pick<ProviderDialogProps, "spec" | "mode" | "current"> {
@@ -207,13 +208,15 @@ function ProviderForm({ spec, mode, current, pendingRef, close }: FormProps) {
               busy={busy}
               help={t("models.help.modelId", { example: spec.modelExamples[0] })}
             />
-            <ProviderField
-              name="embeddingModel"
-              label={t(spec.fields.embeddingLabelKey)}
-              testId="field-embedding-model"
-              busy={busy}
-              help={t("models.help.modelId", { example: spec.modelExamples[1] })}
-            />
+            {spec.ocr ? null : (
+              <ProviderField
+                name="embeddingModel"
+                label={t(spec.fields.embeddingLabelKey)}
+                testId="field-embedding-model"
+                busy={busy}
+                help={t("models.help.modelId", { example: spec.modelExamples[1] })}
+              />
+            )}
           </>
         ) : null}
         {busy ? <PendingStatus /> : null}

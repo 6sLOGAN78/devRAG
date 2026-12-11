@@ -996,6 +996,11 @@ export interface components {
              */
             layout_recognize: unknown;
             /**
+             * Ocr Model
+             * @default null
+             */
+            ocr_model: unknown;
+            /**
              * Overlapped Percent
              * @default null
              */
@@ -1111,6 +1116,8 @@ export interface components {
             chat: string;
             /** Embedding */
             embedding: string;
+            /** Ocr */
+            ocr: string;
             /** Vision */
             vision: string;
         };
@@ -1233,6 +1240,11 @@ export interface components {
             };
             /** Name */
             name: string;
+            /**
+             * Ocr Model
+             * @default
+             */
+            ocr_model: string;
             /** Overlapped Percent */
             overlapped_percent: number;
             /** Pages */
@@ -1614,7 +1626,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "chat" | "embedding" | "rerank" | "vision" | "asr";
+            type: "chat" | "embedding" | "rerank" | "vision" | "asr" | "ocr";
         };
         /** ModelDescription */
         ModelDescription: {
@@ -3678,6 +3690,11 @@ export interface operations {
                      * @default null
                      */
                     embedding?: string | null;
+                    /**
+                     * Ocr
+                     * @default null
+                     */
+                    ocr?: string | null;
                     /**
                      * Tenant Id
                      * @default null

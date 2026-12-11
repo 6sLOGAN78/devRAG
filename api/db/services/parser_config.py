@@ -39,6 +39,7 @@ class ParserConfig(BaseModel):
     resume_model: StrictStr = Field(default="", max_length=128)
     resume_use_model: StrictBool = False
     image_model: StrictStr = Field(default="",max_length=128)
+    ocr_model: StrictStr = Field(default="", max_length=128)
     picture_ocr_only: StrictBool = False
     image_context_size: StrictInt = Field(default=0, ge=0)
     auto_metadata: StrictBool = False

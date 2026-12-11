@@ -50,7 +50,7 @@ from rag.llm.sync_loop import PrivateLoop
 
 logger = logging.getLogger(__name__)
 
-MODEL_TYPES = ("chat", "embedding", "rerank", "vision", "asr")
+MODEL_TYPES = ("chat", "embedding", "rerank", "vision", "asr", "ocr")
 _REFUSAL_CODES = frozenset(
     {
         LLMErrorCode.ERROR_AUTHENTICATION,
@@ -141,7 +141,7 @@ class LLMBundle:
         sleep: Callable[[float], Awaitable[None]] | None = None,
     ) -> None:
         if model_type not in MODEL_TYPES:
-            raise ValueError("model_type must be 'chat', 'embedding', 'rerank', 'vision' or 'asr'")
+            raise ValueError("model_type must be 'chat', 'embedding', 'rerank', 'vision', 'asr' or 'ocr'")
         try:
             ref = parse_model_ref(model_id)
         except InvalidModelRef:
@@ -160,7 +160,7 @@ class LLMBundle:
         self._spec: ProviderSpec = resolve_provider(credential.provider)
         self.ref = ModelRef(credential.model, credential.instance, self._spec.name)
         self._scrub = _scrubber(credential.api_key)
-        self._driver: LiteLLMBase | EmbeddingBase | RerankBase = self._build(credential.api_key, credential.api_base, credential.api_version)
+        self._driver: Any = self._build(credential.api_key, credential.api_base, credential.api_version)
 
     def _build(self, api_key: str | None, api_base: str | None, api_version: str | None) -> LiteLLMBase | EmbeddingBase | RerankBase:
         llm = self._settings.llm
@@ -174,6 +174,13 @@ class LLMBundle:
                 raise _unavailable()
             from rag.llm.asr_model import AsrModel
             return AsrModel(self._settings, self.ref.model, api_base)
+        if self.model_type == "ocr":
+            from rag.llm.ocr_model import build_ocr
+            try:
+                return build_ocr(self._spec, self.ref.model, api_key, api_base, api_version, llm_settings=llm, allow_private=llm.allow_private_base_urls,
+                                 deny_hosts=common["deny_hosts"], timeout=float(llm.chat_timeout_seconds))
+            except ValueError:
+                raise _unavailable() from None
         if self.model_type == "vision":
             from rag.llm.vision_model import VisionBase
             return VisionBase(self._spec,self.ref.model,api_key,api_base,api_version,sleep=self._sleep or asyncio.sleep,**common)
@@ -262,6 +269,20 @@ class LLMBundle:
         if not isinstance(self._driver, AsrModel):
             raise TypeError("this bundle was not built for ASR")
         return self._driver.transcribe(content, language)
+
+    def ocr_pdf(self, content: bytes, page_sizes: Mapping[int, tuple[float, float]], selected: set[int], check: Callable[[], None] | None = None):
+        """OCR one PDF with the selected provider; blocks are in PDF page units. Provider pages are counted once, after success."""
+        from rag.llm.ocr_model import OcrBase
+        driver = self._driver
+        if not isinstance(driver, OcrBase):
+            raise TypeError("this bundle was not built for OCR")
+        self._reset_last_usage()
+        try:
+            result = driver.parse_pdf(content, dict(page_sizes), set(selected), check=check)
+        except ModelException as exc:
+            raise self._failure(exc) from None
+        self._report_usage(driver.last_usage)
+        return result.blocks
 
     def describe(self, image: bytes) -> str:
         from rag.llm.vision_model import VisionBase

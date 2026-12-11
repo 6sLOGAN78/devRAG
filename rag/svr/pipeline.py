@@ -98,6 +98,25 @@ def _fetch(ctx: TaskContext, deps: PipelineDeps, directory: Path) -> Path:
     return target
 
 
+_OCR_PROVIDERS = {"paddleocr": "PaddleOCR", "mistral": "Mistral"}
+
+
+def _ocr_model_id(ctx: TaskContext) -> str:
+    """The selected OCR model: the dataset's explicit choice, else the workspace default. It must belong to the selected backend's provider."""
+    from api.db.services.tenant_model_service import get_defaults
+    from common.model_ref import InvalidModelRef, parse_model_ref
+
+    backend = ctx.parser_config.get("layout_recognize")
+    model_id = ctx.parser_config.get("ocr_model") or get_defaults(ctx.tenant_id).ocr
+    try:
+        ref = parse_model_ref(model_id) if model_id else None
+    except InvalidModelRef:
+        ref = None
+    if ref is None or ref.provider != _OCR_PROVIDERS.get(backend):
+        raise TaskFailure("parse", "model_unavailable")  # never a silent switch to another parser
+    return model_id
+
+
 def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl, path: Path, report: ParseReport) -> list[Chunk]:
     spec = parser_for_suffix(ctx.doc_suffix)
     chunker = get_chunker(ctx.parser_id)
@@ -146,6 +165,9 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
 
     with deps.limiters.chunk_limiter:
         options = {"settings": deps.settings, "parser_config": ctx.parser_config} if spec.name in {"pdf","image"} else ({"settings": deps.settings} if spec.name in {"docx", "pptx"} else {})
+        if spec.name == "pdf" and ctx.parser_config.get("layout_recognize") in _OCR_PROVIDERS:
+            ocr_model_id = _ocr_model_id(ctx)
+            options["ocr"] = lambda content, page_sizes, selected: deps.embedder.ocr_pdf(content, page_sizes, selected, ocr_model_id, ctx, control)
         if spec.name == "audio":
             from api.db.services.tenant_model_service import get_defaults
             model_id = ctx.parser_config.get("asr_model") or get_defaults(ctx.tenant_id).asr

@@ -1,0 +1,18 @@
+{
+  "models": {
+    "type": { "ocr": "文字识别" },
+    "defaults": { "ocr": "默认文字识别模型" },
+    "field": { "ocrModel": "文字识别模型 ID" },
+    "provider": {
+      "paddleocr": { "description": "用于扫描页面的 PaddleOCR 云端或自建任务。需要您的密钥和确切的模型 ID。" },
+      "mistral": { "description": "用于扫描页面的 Mistral OCR。需要您的密钥和带日期的确切模型 ID，不接受 latest 别名。" }
+    }
+  },
+  "datasets": { "chunking": {
+    "ocrModel": "文字识别模型",
+    "ocrModelHelp": "使用所选的 {{name}} 模型读取页面。留空则使用工作区默认文字识别模型。",
+    "ocrModelMissing": "请在工作区设置中选择文字识别模型。",
+    "field": { "paddleocr": "PaddleOCR（您的文字识别模型）", "mistral": "Mistral OCR（您的文字识别模型）" }
+  } },
+  "errors": { "model": { "idPinned": "请使用确切的模型 ID，不要使用 latest 别名。" } }
+}

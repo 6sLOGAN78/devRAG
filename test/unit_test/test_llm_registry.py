@@ -24,6 +24,8 @@ EXPECTED = [
     ("OpenAI-API-Compatible", "openai-compatible", "openai/", None, "optional", "required", False, False),
     ("TEI", "tei", "", "http://tei:80", "none", "default", False, False),
     ("DeepDoc", "deepdoc", "", "http://deepdoc:9390", "none", "default", False, False),
+    ("PaddleOCR", "paddleocr", "", "https://paddleocr.aistudio-app.com", "required", "default", False, False),
+    ("Mistral", "mistral", "", "https://api.mistral.ai", "required", "default", False, False),
 ]
 MODEL_TYPES = {
     "OpenAI": ("chat", "embedding"),
@@ -33,6 +35,8 @@ MODEL_TYPES = {
     "OpenAI-API-Compatible": ("chat", "embedding", "vision"),
     "TEI": ("rerank",),
     "DeepDoc": ("asr",),
+    "PaddleOCR": ("ocr",),
+    "Mistral": ("ocr",),
 }
 
 

@@ -168,11 +168,11 @@ describe("Models page structure (UI-37, D-15)", () => {
     await screen.findByTestId("provider-row-openai");
   });
 
-  it("lists the six providers in the fixed order with a status badge and a description each", async () => {
+  it("lists the eight providers in the fixed order with a status badge and a description each", async () => {
     renderPage();
     await screen.findByTestId("provider-row-openai");
     const ids = screen.getAllByTestId(/^provider-row-/).map((el) => el.getAttribute("data-testid"));
-    expect(ids).toEqual(["provider-row-deepdoc", "provider-row-openai", "provider-row-azure-openai", "provider-row-ollama", "provider-row-openrouter", "provider-row-openai-compatible"]);
+    expect(ids).toEqual(["provider-row-deepdoc", "provider-row-openai", "provider-row-azure-openai", "provider-row-ollama", "provider-row-openrouter", "provider-row-openai-compatible", "provider-row-paddleocr", "provider-row-mistral"]);
     expect(within(rowOf("openai")).getByText("OpenAI")).toBeInTheDocument();
     expect(within(rowOf("azure-openai")).getByText("Azure OpenAI")).toBeInTheDocument();
     expect(within(rowOf("openai-compatible")).getByText("OpenAI-compatible")).toBeInTheDocument();
@@ -195,6 +195,8 @@ describe("Models page structure (UI-37, D-15)", () => {
       "Change the key for OpenRouter",
       "Delete OpenRouter credentials",
       "Set up OpenAI-compatible",
+      "Set up PaddleOCR",
+      "Set up Mistral",
       null,
     ]);
     expect(screen.getByTestId("defaults-submit")).toHaveTextContent("Save defaults");

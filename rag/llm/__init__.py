@@ -22,6 +22,8 @@ class Provider(StrEnum):
     OPENAI_COMPATIBLE = "OpenAI-API-Compatible"
     TEI = "TEI"
     DEEPDOC = "DeepDoc"
+    PADDLEOCR = "PaddleOCR"
+    MISTRAL = "Mistral"
 
 
 class UnknownProvider(ValueError):
@@ -51,6 +53,9 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
     # Rerank only, no key, the compose service address (D-01, R-206). The exact default address skips the SSRF guard.
     ProviderSpec(Provider.TEI, "tei", "", "http://tei:80", "none", "default", False, False, ("rerank",)),
     ProviderSpec(Provider.DEEPDOC, "deepdoc", "", "http://deepdoc:9390", "none", "default", False, False, ("asr",)),
+    # OCR-only providers (plan 06-27, LLM-13). Each needs a workspace key; the documented public address is the default, and any other address goes through the guard.
+    ProviderSpec(Provider.PADDLEOCR, "paddleocr", "", "https://paddleocr.aistudio-app.com", "required", "default", False, False, ("ocr",)),
+    ProviderSpec(Provider.MISTRAL, "mistral", "", "https://api.mistral.ai", "required", "default", False, False, ("ocr",)),
 )
 
 # Names kept after the reference implementation (rag/llm/__init__.py) so docs and code read alike.

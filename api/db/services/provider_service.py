@@ -40,7 +40,7 @@ from rag.llm.sync_loop import PrivateLoop
 logger = logging.getLogger(__name__)
 
 MAX_MODELS_PER_SAVE = 2
-MODEL_TYPES = ("chat", "embedding", "rerank", "vision", "asr")
+MODEL_TYPES = ("chat", "embedding", "rerank", "vision", "asr", "ocr")
 _MODEL_NAME = re.compile(r"^[^\s@]{1,128}$")
 MAX_DIMENSION = 4096
 _TEST_MAX_COMPLETION_TOKENS = 16
@@ -240,6 +240,12 @@ def _test_model(settings: Settings, spec: ProviderSpec, model: ModelRequest, key
                 AsrModel(probe_settings, model.name, base_url).probe()
             except ParserError:
                 raise ServiceError(Kind.UNAVAILABLE, reasons.MODEL_UNAVAILABLE, "the local speech model is not available") from None
+            return None
+        if model.model_type == "ocr":
+            from rag.llm.ocr_model import build_ocr
+            # One tiny document, one submit, no retry: reaching the model with the workspace key is the test (plan 06-27).
+            build_ocr(spec, model.name, key, base_url, api_version, llm_settings=llm, allow_private=settings.llm.allow_private_base_urls,
+                      deny_hosts=common["deny_hosts"], timeout=seconds, deadline=float(max(30, seconds * 3))).probe()
             return None
         if model.model_type == "vision":
             from rag.llm.vision_model import VisionBase

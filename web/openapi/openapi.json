@@ -426,6 +426,10 @@
             "default": null,
             "title": "Layout Recognize"
           },
+          "ocr_model": {
+            "default": null,
+            "title": "Ocr Model"
+          },
           "overlapped_percent": {
             "default": null,
             "title": "Overlapped Percent"
@@ -665,6 +669,10 @@
             "title": "Embedding",
             "type": "string"
           },
+          "ocr": {
+            "title": "Ocr",
+            "type": "string"
+          },
           "vision": {
             "title": "Vision",
             "type": "string"
@@ -674,7 +682,8 @@
           "chat",
           "embedding",
           "vision",
-          "asr"
+          "asr",
+          "ocr"
         ],
         "title": "DefaultsView",
         "type": "object"
@@ -956,6 +965,11 @@
           },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "ocr_model": {
+            "default": "",
+            "title": "Ocr Model",
             "type": "string"
           },
           "overlapped_percent": {
@@ -2029,7 +2043,8 @@
               "embedding",
               "rerank",
               "vision",
-              "asr"
+              "asr",
+              "ocr"
             ],
             "title": "Type",
             "type": "string"
@@ -6165,6 +6180,18 @@
                     ],
                     "default": null,
                     "title": "Embedding"
+                  },
+                  "ocr": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Ocr"
                   },
                   "tenant_id": {
                     "anyOf": [

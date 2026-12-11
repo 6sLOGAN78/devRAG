@@ -259,6 +259,7 @@ export interface DocumentDetailView extends DocumentView {
   asrModel?: string;
   audioLanguage?: string;
   imageModel?: string;
+  ocrModel?: string;
   pictureOcrOnly?: boolean;
   chunkTokenNum: number;
   delimiter: string;
@@ -286,6 +287,7 @@ export async function getDocument(datasetId: string, docId: string): Promise<Doc
     ...(dto.asr_model !== undefined ? {asrModel:text(dto.asr_model)} : {}),
     ...(dto.audio_language !== undefined ? {audioLanguage:text(dto.audio_language)} : {}),
     ...(dto.image_model !== undefined ? {imageModel:text(dto.image_model)} : {}),
+    ...(dto.ocr_model !== undefined ? {ocrModel:text(dto.ocr_model)} : {}),
     ...(dto.picture_ocr_only !== undefined ? {pictureOcrOnly:dto.picture_ocr_only===true} : {}),
     ...(typeof dto.layout_recognize === "boolean" || typeof dto.layout_recognize === "string" ? { layoutRecognize: dto.layout_recognize } : {}),
     ...(dto.pages !== undefined ? { pages: pageRangesOf(dto.pages) } : {}),
@@ -302,6 +304,7 @@ export interface DocumentSettingsChanges {
   asrModel?: string;
   audioLanguage?: string;
   imageModel?: string;
+  ocrModel?: string;
   pictureOcrOnly?: boolean;
   parserId?: string;
   chunkTokenNum?: number;
@@ -327,6 +330,7 @@ export async function updateDocumentSettings(datasetId: string, docId: string, c
   if (changes.asrModel !== undefined) config.asr_model = changes.asrModel;
   if (changes.audioLanguage !== undefined) config.audio_language = changes.audioLanguage || null;
   if (changes.imageModel !== undefined) config.image_model = changes.imageModel;
+  if (changes.ocrModel !== undefined) config.ocr_model = changes.ocrModel;
   if (changes.pictureOcrOnly !== undefined) config.picture_ocr_only = changes.pictureOcrOnly;
   if (changes.layoutRecognize !== undefined) config.layout_recognize = changes.layoutRecognize;
   if (changes.pages !== undefined) config.pages = changes.pages;
@@ -347,6 +351,7 @@ export async function updateDocumentSettings(datasetId: string, docId: string, c
     ...(dto.asr_model !== undefined ? {asrModel:text(dto.asr_model)} : {}),
     ...(dto.audio_language !== undefined ? {audioLanguage:text(dto.audio_language)} : {}),
     ...(dto.image_model !== undefined ? {imageModel:text(dto.image_model)} : {}),
+    ...(dto.ocr_model !== undefined ? {ocrModel:text(dto.ocr_model)} : {}),
     ...(dto.picture_ocr_only !== undefined ? {pictureOcrOnly:dto.picture_ocr_only===true} : {}),
     ...(typeof dto.layout_recognize === "boolean" || typeof dto.layout_recognize === "string" ? { layoutRecognize: dto.layout_recognize } : {}),
     ...(dto.pages !== undefined ? { pages: pageRangesOf(dto.pages) } : {}),

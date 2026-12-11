@@ -84,12 +84,14 @@ describe("parse configuration schema", () => {
   });
 });
 
-function Probe({ initial = VALID, availableBackends = [] }: { initial?: ChunkFormInput; availableBackends?: ("docling" | "mineru")[] }) {
+const ocrModel = (name: string, provider: string) => ({ id: `${name}@${provider}`, name, provider, type: "ocr", dimension: null, maxTokens: 8192, instance: "default", usedTokens: 0 });
+
+function Probe({ initial = VALID, availableBackends = [], ocrModels = [] }: { initial?: ChunkFormInput; availableBackends?: ("docling" | "mineru")[]; ocrModels?: ReturnType<typeof ocrModel>[] }) {
   const form = useForm<ChunkFormInput>({ resolver: zodResolver(chunkFormSchema, undefined, { raw: true }), defaultValues: initial });
   return (
     <Form {...form}>
       <form>
-        <ParseConfiguration control={form.control} availableBackends={availableBackends} />
+        <ParseConfiguration control={form.control} availableBackends={availableBackends} ocrModels={ocrModels} />
       </form>
     </Form>
   );
@@ -126,6 +128,32 @@ describe("ParseConfiguration", () => {
     render(<Probe initial={{ ...VALID, layoutRecognize: "mineru" }} />);
     expect(screen.getByRole("status")).toHaveTextContent("MinerU is not configured");
     expect(screen.getByRole("option", { name: "MinerU" })).toBeDisabled();
+  });
+  it("offers PaddleOCR and Mistral only while a model of that provider is configured, and keeps them distinct", async () => {
+    render(<Probe ocrModels={[ocrModel("mistral-ocr-2505", "Mistral")]} />);
+    const selector = screen.getByRole("combobox", { name: "PDF parser" });
+    expect(screen.getByRole("option", { name: "Mistral OCR (your OCR model)" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "PaddleOCR (your OCR model)" })).toBeNull();
+    expect(screen.queryByTestId("field-ocr-model")).toBeNull();
+    await userEvent.selectOptions(selector, "mistral");
+    expect(selector).toHaveValue("mistral");
+    expect(screen.getByTestId("field-ocr-model")).toBeInTheDocument();
+  });
+  it("lists only OCR models of the selected provider and stores the choice", async () => {
+    render(<Probe initial={{ ...VALID, layoutRecognize: "paddleocr" }} ocrModels={[ocrModel("PP-StructureV3", "PaddleOCR"), ocrModel("mistral-ocr-2505", "Mistral")]} />);
+    const picker = screen.getByTestId("field-ocr-model");
+    expect(screen.getByRole("option", { name: "PP-StructureV3" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "mistral-ocr-2505" })).toBeNull();
+    await userEvent.selectOptions(picker, "PP-StructureV3@PaddleOCR");
+    expect(picker).toHaveValue("PP-StructureV3@PaddleOCR");
+    const result = parse({ layoutRecognize: "paddleocr", ocrModel: "PP-StructureV3@PaddleOCR" });
+    expect(result.success && result.data.ocrModel).toBe("PP-StructureV3@PaddleOCR");
+    expect(parse({ ocrModel: "x".repeat(129) }).success).toBe(false);
+  });
+  it("shows the missing-model refusal for a saved OCR choice with no model of that provider", () => {
+    render(<Probe initial={{ ...VALID, layoutRecognize: "mistral" }} ocrModels={[ocrModel("PP-StructureV3", "PaddleOCR")]} />);
+    expect(screen.getByTestId("ocr-model-missing")).toHaveTextContent("Choose an OCR model in workspace settings.");
+    expect(screen.queryByRole("option", { name: "PP-StructureV3" })).toBeNull();
   });
   it("renders the three fields with labels, helpers and a Mono delimiter input", () => {
     render(<Probe />);

@@ -215,8 +215,11 @@ describe("live Models page through the SPA and the real provider (UI-37, TEN-12,
     expect(within(openrouterRow()).getByText("Default embedding")).toBeInTheDocument();
 
     // The server holds the same explicit choice.
-    const held = await call<{ chat: string; embedding: string }>(`/api/v1/models/default?tenant_id=${owner.tenantId}`, { bearer: owner.session });
-    expect(held.envelope?.data).toEqual({ chat: chatId, embedding: embedId });
+    const held = await call<{ chat: string; embedding: string; vision: string; asr: string; ocr: string }>(
+      `/api/v1/models/default?tenant_id=${owner.tenantId}`,
+      { bearer: owner.session },
+    );
+    expect(held.envelope?.data).toEqual({ chat: chatId, embedding: embedId, vision: "", asr: "", ocr: "" });
   });
 
   it("shows the provider's refusal of a bad key inline and keeps the session, the page and the saved provider", async () => {

@@ -94,6 +94,23 @@ class EmbedRunner:
         control.check()
         return result
 
+    def ocr_pdf(self, content: bytes, page_sizes: dict, selected: set, model_id: str, ctx: TaskContext, control: TaskControl):
+        """One OCR submit on the embed pool. The provider job is polled on that thread and stops at the next poll after a cancel."""
+        def run():
+            release_database_connection()
+            with self._limiters.embed_limiter:
+                control.check()
+                # The paid submit is sent once; the transport never replays it.
+                settings = replace(self._settings, llm=replace(self._settings.llm, max_retries=0))
+                bundle = LLMBundle(ctx.tenant_id, model_id, "ocr", settings=settings)
+                control.check()
+                return bundle.ocr_pdf(content, page_sizes, selected, control.check)
+        control.check()
+        release_database_connection()
+        result = wait_for(self._executor().submit(run), control)
+        control.check()
+        return result
+
     def extract_resume(self, texts: list[str], model_id: str, ctx: TaskContext, control: TaskControl) -> str:
         from rag.svr.enrichment import resume_completion
 

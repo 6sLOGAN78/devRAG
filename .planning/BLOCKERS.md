@@ -321,3 +321,22 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 2026-10-27 B-37 final timing resolution: all 12 rows / 60 samples retained with mixed-run provenance. N=16x512 p95 6.2308 s passes the approved ten-second ceiling; N=32 p95 12.3098 s fails. Final 1024x512 p95 455.8773 s is measured, not inferred. The window is 16 and dev memory remains 3 GiB from maximum observed matrix/startup memory plus rounded 25% headroom. Fresh cached restart 9.954 s. Original BGE and unchanged quality assertions are retained; full runtime gate checks continue.
 
 2026-10-27 final runtime gate: unit 2411 passed / 6 existing skips, integration 905, ordinary E2E 869, serial E2E 13, outstanding live Phase 3/4 checks 17; retained Phase 5 live API/browser 14. B-37/B-39/B-40 are resolved; B-36 remains deferred/open. Human UAT and validation approval remain pending. No requirements changed, commit made or Phase 6 started.
+
+## B-41 Docker host data lost; stack rebuilt only partially
+- Status: open
+- Affects: Phase 5 rerank evidence reruns, Phase 6 plans 06-16 (local ASR), 06-26 (Docling/MinerU) and the 06-30 final gate; any live check that needs a saved provider key
+- Evidence: on 2026-11-18 `docker system df` showed 0 images, containers, volumes and build cache; `/var/lib/docker` was recreated 2026-11-17 21:28 after the stack containers had been restart-looping (~60 restarts). The user confirmed the data is gone. With the user's approval, core (`make up`) and DeepDoc (`make deepdoc-up`, approved revisions only) were rebuilt on 2026-11-18; the stack is healthy. Not restored: the approved BGE reranker cache, the MinerU 4.1.6 environment, the Docling image, the local ASR model, and all MySQL contents (accounts, datasets, sealed provider keys).
+- Needed from user: re-enter the OpenRouter key in the app when a live check needs it; approve restoring BGE/ASR/MinerU/Docling when a later plan or the 06-30 gate needs them (disk was 14 GB free after the rebuild).
+- Workaround in repo: none; affected checks fail rather than skip. Previously recorded evidence files are unchanged.
+
+## B-42 Four integration tests are out of date and one is flaky (found 2026-11-19)
+- Status: open
+- Affects: full integration tier (1,003 passed / 6 failed in 06-27-INTEGRATION.log)
+- Evidence: each failure below reproduces on a clean `HEAD` (b3d8923) worktree without plan 06-27 changes, except the nginx case, which passed 3/3 on rerun.
+  - `test_app_container.py::test_init_exited_zero_with_schema_ok` expects 38 tables; Phase 6 migrations now give 41 (schema.version 0007).
+  - `test_migration_runner.py::test_migration_0003_*` (2) expect the migration list to stop at 0003; 0004..0007 now exist.
+  - `test_executor_loop.py::test_a_method_that_is_not_built_*` uses `qa` as an unbuilt method; plan 06-09 built `qa`.
+  - `test_nginx.py::test_chat_families_refuse_a_2_mib_body_with_413_before_the_app` is order-sensitive: the freshly pulled nginx image can write its access-log line after the status code on stdout.
+  - `test_phase6_16.py::test_exact_local_asr_wav_fact_and_timestamp_index` refuses by design because the approved ASR cap is exhausted (evidence preservation, not a regression; also needs the ASR model, see B-41).
+- Needed from user: nothing; needs a small test-maintenance task.
+- Workaround in repo: none applied; the tests were not weakened.

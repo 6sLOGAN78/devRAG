@@ -49,9 +49,10 @@ export interface DefaultsView {
   embedding: string;
   vision?: string;
   asr?: string;
+  ocr?: string;
 }
 
-export type ModelType = "chat" | "embedding" | "rerank" | "vision" | "asr";
+export type ModelType = "chat" | "embedding" | "rerank" | "vision" | "asr" | "ocr";
 
 interface ModelDto {
   id: string;
@@ -86,6 +87,7 @@ interface DefaultsDto {
   embedding: string;
   vision?: string;
   asr?: string;
+  ocr?: string;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -149,7 +151,7 @@ export async function listModels(tenantId: string, type?: ModelType): Promise<Mo
 export async function getDefaults(tenantId: string): Promise<DefaultsView> {
   const dto = await request<unknown>({ url: modelsDefaultPath, method: "GET", params: { tenant_id: tenantId } }, { silent: true });
   const record = asRecord(dto) as Partial<DefaultsDto>;
-  return { chat: text(record.chat), embedding: text(record.embedding), ...(record.vision !== undefined ? {vision:text(record.vision)} : {}), ...(record.asr !== undefined ? {asr:text(record.asr)} : {}) };
+  return { chat: text(record.chat), embedding: text(record.embedding), ...(record.vision !== undefined ? {vision:text(record.vision)} : {}), ...(record.asr !== undefined ? {asr:text(record.asr)} : {}), ...(record.ocr !== undefined ? {ocr:text(record.ocr)} : {}) };
 }
 
 /** A request that tests a provider with real calls can take two server tests of 20 seconds each (Pitfall 8). */
@@ -235,6 +237,7 @@ export interface DefaultsChanges {
   embedding?: string | null;
   vision?: string | null;
   asr?: string | null;
+  ocr?: string | null;
 }
 
 /**
@@ -247,7 +250,8 @@ export async function saveDefaults(tenantId: string, changes: DefaultsChanges): 
   if (changes.embedding !== undefined) data.embedding = changes.embedding;
   if (changes.vision !== undefined) data.vision = changes.vision;
   if (changes.asr !== undefined) data.asr = changes.asr;
+  if (changes.ocr !== undefined) data.ocr = changes.ocr;
   const raw = await request<unknown>({ url: modelsDefaultPath, method: "PATCH", data }, { silent: true });
   const record = asRecord(raw) as Partial<DefaultsDto>;
-  return { chat: text(record.chat), embedding: text(record.embedding), ...(record.vision !== undefined ? {vision:text(record.vision)} : {}), ...(record.asr !== undefined ? {asr:text(record.asr)} : {}) };
+  return { chat: text(record.chat), embedding: text(record.embedding), ...(record.vision !== undefined ? {vision:text(record.vision)} : {}), ...(record.asr !== undefined ? {asr:text(record.asr)} : {}), ...(record.ocr !== undefined ? {ocr:text(record.ocr)} : {}) };
 }

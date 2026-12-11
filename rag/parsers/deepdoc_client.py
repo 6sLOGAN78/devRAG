@@ -84,8 +84,8 @@ class DeepDocClient:
         except (httpx.HTTPError, ValueError, RecursionError, OSError):
             raise NativeUnavailable() from None
 
-    def document_info(self, path: Path, *, thumbnail: bool = False) -> dict[str, Any]:
-        data = self._request("/v1/document/info", path, {"thumbnail": thumbnail})
+    def document_info(self, path: Path, *, thumbnail: bool = False, page_sizes: bool = False) -> dict[str, Any]:
+        data = self._request("/v1/document/info", path, {"thumbnail": thumbnail, **({"page_sizes": True} if page_sizes else {})})
         total = data.get("pages_total")
         if type(total) is not int or not 0 <= total <= 1_000_000:
             raise NativeUnavailable()

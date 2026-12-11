@@ -3,7 +3,7 @@
  * read. Provider names are product names and are not translated, except the one the UI-SPEC gives a key
  * (`models.provider.compatible.name`). Slugs match the API (`rag/llm/__init__.py`).
  */
-export type ProviderSlug = "openai" | "azure-openai" | "ollama" | "openrouter" | "openai-compatible" | "deepdoc";
+export type ProviderSlug = "openai" | "azure-openai" | "ollama" | "openrouter" | "openai-compatible" | "deepdoc" | "paddleocr" | "mistral";
 
 export interface ProviderSpec {
   slug: ProviderSlug;
@@ -21,6 +21,8 @@ export interface ProviderSpec {
     chatLabelKey: string;
     embeddingLabelKey: string;
   };
+  /** An OCR-only provider: the one model it offers is an OCR model. */
+  ocr?: boolean;
   /** Example model ids for the helper text; the first is a chat model, the second an embedding model. */
   modelExamples: readonly [string, string];
 }
@@ -75,6 +77,8 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     fields: { ...DEFAULT_FIELDS, baseUrl: "required", apiVersion: false, key: "optional" },
     modelExamples: ["my-chat-model", "my-embedding-model"],
   },
+  {slug:"paddleocr",name:"PaddleOCR",ocr:true,descriptionKey:"models.provider.paddleocr.description",fields:{...DEFAULT_FIELDS,baseUrl:"none",apiVersion:false,key:"required",chatLabelKey:"models.field.ocrModel"},modelExamples:["PP-StructureV3",""]},
+  {slug:"mistral",name:"Mistral",ocr:true,descriptionKey:"models.provider.mistral.description",fields:{...DEFAULT_FIELDS,baseUrl:"none",apiVersion:false,key:"required",chatLabelKey:"models.field.ocrModel"},modelExamples:["mistral-ocr-2505",""]},
 ];
 
 /** The provider's display name; `translate` resolves the one name that has a key. */

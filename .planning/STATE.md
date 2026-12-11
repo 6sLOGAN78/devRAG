@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase6 plan26 functional journeys verified; final budget deviation and plans27-30 pending
-last_updated: "2026-11-05"
-last_activity: 2026-11-05 -- Plan26 real Docling and MinerU Chrome-to-worker journeys passed; 9/8 local parser budget deviation recorded
+stopped_at: Phase6 plan27 OCR models verified on rebuilt stack; plans28-30 pending
+last_updated: "2026-11-19"
+last_activity: 2026-11-19 -- Plan27 PaddleOCR/Mistral OCR slice passed real-stack integration 12/12 and e2e 4/4; live provider gate open
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 176
-  completed_plans: 172
+  completed_plans: 173
   percent: 97
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-10-05)
 ## Current Position
 
 Phase: 6 (deep-parsing-and-chunking-breadth) — EXECUTING
-Plan: 27 of 30; plans01–26 functionally complete; optional PaddleOCR and Mistral OCR selection next
+Plan: 28 of 30; plans01–27 functionally complete; Tencent LKEAP (TCADP) and SoMark parsing next
 Status: Plans01–26 complete; R232..257 recorded. Real pinned Docling Serve1.38.2 and MinerU4.1.6 Basic services, recorded responses, configured Chrome-to-worker journeys, indexed facts and completion ledgers passed. The MinerU 202 path has deterministic bounded-poll tests; the pinned wrapper has no cancel route. An integration prerequisite bug caused one unapproved extra local MinerU submit: 9 observed against the approved8, zero paid. The Phase6 final budget gate remains open. Local ASR3/3 retained.
 Prior checks: Phase5 UAT5/6 passed (two user answer judgments and delegated screenshot/Chinese/footprint review). Final Phase5 acceptance remains pending; Phase4 B36 remains separately deferred. Prior paid evidence retained.
 Current checkpoint:26 summary, acquisition ledger and probe ledger carry exact artifacts and the 9/8 budget exception. Focused Python49, integration1, ordinary browser1, real Docling1, real MinerU1, frontend23 and CI7 passed after current app/DeepDoc rebuilds. No paid call. The Docling image and MinerU scope were stopped after verification; the app/DeepDoc/two-worker stack was healthy at last check. Do not make another external parser submit under the approved packet. Phase6 gate, Phase5 final human acceptance and Phase4 B36 remain open.
@@ -276,3 +276,11 @@ Latest continuation: full fresh integration completed 905 passed / 3381 deselect
 2026-10-27 Phase6 planning/admission handoff: user invoked plan-phase6 --auto, then resume. No Phase5 UAT answer was recorded. Phase6 research/UI/source/validation contracts and30 plans pass inline checks; auto entry completed audit preparation only. Pending blocking-human package/model/budget acceptance is in06-APPROVAL.json; no response is inferred from resume. Continue at06-CHECKPOINT.md Task2. No commit/staging/requirements edits.
 
 2026-10-27 user authorization update: "push t github too" authorizes staging, committing and pushing reviewed completed work to the configured GitHub remote (6sLOGAN78/devRAG,master). Earlier no-commit/no-staging notes are historical and superseded for this work. Preserve local credentials/model caches and scratch; no force push or requirement-checkbox changes. Continue Phase6plan03 after publishing completed01/02 and Phase5work.
+
+2026-11-18 resume: Session resumed via gsd-resume-work. Plan06-27 partially implemented in working tree (ocr=64 capability bit, ocr default slot, API/OpenAPI/defaults-card, locale files, 3/3 focused unit). User chose "build now, live later": complete the06-27 slice with deterministic test-only providers and zero external/paid calls; real PaddleOCR/Mistral live evidence stays pending until the user supplies credentials and an approved probe budget. The9/8 parser budget deviation still forbids further external parser submits. Proceeding to /gsd-execute-phase 6 (plan27).
+
+2026-11-18 plan 06-27 outcome: PaddleOCR/Mistral OCR slice built (ocr bit 64 default slot, OCR-only providers, worker-side tenant-key drivers, probes, pipeline routing, UI selectors, regenerated OpenAPI/TS). Unit 2,853 passed, frontend 2,206 passed, tsc/vite build clean, CI 7/7, R-258 appended. Integration and e2e files are written but NOT run: the Docker host has 0 images/containers/volumes, so there was no stack. See 06-27-CHECKPOINT.md; no SUMMARY. Live PaddleOCR/Mistral gate OPEN pending user credentials and approved probe budget; zero external calls, 9/8 parser budget unchanged. Nothing staged or committed.
+
+2026-11-19 continuation: Docker host had been wiped (0 images/containers/volumes, /var/lib/docker recreated 2026-11-17 21:28); user confirmed data loss and approved rebuilding core + DeepDoc from pinned/approved sources (make up, make deepdoc-up; BGE reranker, MinerU and Docling NOT restored). After a host reboot the four infra containers were restarted (volumes intact). Plan06-27 real-stack runs found and fixed two test-harness bugs (make_settings() draws a fresh random key store per call; fake provider before_request drained multipart bodies) and one product bug (rag/svr/progress.py ledger regex dropped mistral/paddleocr backends; RED/GREEN unit regression added). Results: plan27 integration 12/12, e2e (not live_model) 4/4, full unit 2,856 passed/8 skips, CI 7/7. Full integration tier running into 06-27-INTEGRATION.log. Next: R-258 wording + records test, 06-27-SUMMARY.md. Live PaddleOCR/Mistral gate stays OPEN; 9/8 parser budget unchanged; zero external calls.
+
+2026-11-19 plan27 complete (functional): 06-27-SUMMARY.md written; R-258 updated with real-stack evidence; B-41 (Docker data loss, partial rebuild) and B-42 (four stale integration tests + one flaky, all reproduced at HEAD) opened; ROADMAP Phase6 row 27/30 and Phase2 row corrected. Live PaddleOCR/Mistral gate open (06-30). Nothing staged or committed. Next: plan06-28 (needs Tencent LKEAP/SoMark credentials for its live part).

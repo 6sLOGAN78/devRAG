@@ -35,13 +35,13 @@ interface Model {
   id: string;
   name: string;
   provider: string;
-  type: "chat" | "embedding" | "vision" | "asr";
+  type: "chat" | "embedding" | "vision" | "asr" | "ocr";
   dimension: number | null;
   max_tokens: number;
   instance: string;
   used_tokens: number;
 }
-const model = (id: string, type: "chat" | "embedding" | "vision" | "asr"): Model => {
+const model = (id: string, type: "chat" | "embedding" | "vision" | "asr" | "ocr"): Model => {
   const [name, provider] = id.split("@") as [string, string];
   return { id, name, provider, type, dimension: type === "embedding" ? 8 : null, max_tokens: 8192, instance: "default", used_tokens: 0 };
 };
@@ -56,7 +56,7 @@ interface Forced {
 const originalAdapter = http.defaults.adapter;
 let calls: InternalAxiosRequestConfig[] = [];
 let models: Model[] = [];
-let saved: { chat: string; embedding: string; vision?:string;asr?:string } = { chat: "", embedding: "" };
+let saved: { chat: string; embedding: string; vision?:string;asr?:string;ocr?:string } = { chat: "", embedding: "" };
 let forced: Record<string, Forced> = {};
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown) =>
@@ -78,8 +78,8 @@ function serve(config: InternalAxiosRequestConfig): unknown {
   }
   if (key === "GET /api/v1/models/default") return ok(config, saved);
   if (key === "PATCH /api/v1/models/default") {
-    const body = JSON.parse(String(config.data)) as { chat?: string | null; embedding?: string | null;vision?:string|null;asr?:string|null };
-    saved = { ...(body.asr !== undefined ? {asr:body.asr ?? ""} : saved.asr !== undefined ? {asr:saved.asr} : {}), chat: body.chat === undefined ? saved.chat : (body.chat ?? ""), embedding: body.embedding === undefined ? saved.embedding : (body.embedding ?? ""), ...(body.vision !== undefined ? {vision:body.vision ?? ""} : saved.vision !== undefined ? {vision:saved.vision} : {}) };
+    const body = JSON.parse(String(config.data)) as { chat?: string | null; embedding?: string | null;vision?:string|null;asr?:string|null;ocr?:string|null };
+    saved = { ...(body.asr !== undefined ? {asr:body.asr ?? ""} : saved.asr !== undefined ? {asr:saved.asr} : {}), chat: body.chat === undefined ? saved.chat : (body.chat ?? ""), embedding: body.embedding === undefined ? saved.embedding : (body.embedding ?? ""), ...(body.vision !== undefined ? {vision:body.vision ?? ""} : saved.vision !== undefined ? {vision:saved.vision} : {}), ...(body.ocr !== undefined ? {ocr:body.ocr ?? ""} : saved.ocr !== undefined ? {ocr:saved.ocr} : {}) };
     return ok(config, saved);
   }
   return failure(config, { status: 404, message: "not found" });
@@ -367,4 +367,16 @@ it("saves the configured local speech default without changing existing slots", 
   await waitFor(()=>expect(patches()).toHaveLength(1));
   expect(JSON.parse(String(patches()[0]!.data))).toEqual({tenant_id:"t1",asr});
   await waitFor(()=>expect(saved.asr).toBe(asr));
+});
+
+it("saves a configured OCR default without changing other slots", async () => {
+  const ocr="mistral-ocr-2505@Mistral";
+  models=[...ALL,model(ocr,"ocr")];saved={chat:CHAT_A,embedding:EMBED_A,ocr:""};
+  const user=userEvent.setup();renderCard();
+  const select=await screen.findByLabelText("Default OCR model");
+  await user.selectOptions(select,ocr);
+  await user.click(screen.getByTestId("defaults-submit"));
+  await waitFor(()=>expect(patches()).toHaveLength(1));
+  expect(JSON.parse(String(patches()[0]!.data))).toEqual({tenant_id:"t1",ocr});
+  await waitFor(()=>expect(saved.ocr).toBe(ocr));
 });

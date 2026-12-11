@@ -56,6 +56,7 @@ function Body({ target, pendingRef, onClose }: { target: ChunkTarget; pendingRef
       asrModel:detail.asrModel,
       audioLanguage:detail.audioLanguage,
       imageModel:detail.imageModel,
+      ocrModel:detail.ocrModel,
       pictureOcrOnly:detail.pictureOcrOnly,
     };
   } else if (dataset.data !== undefined && !isDocument) {
@@ -76,6 +77,7 @@ function Body({ target, pendingRef, onClose }: { target: ChunkTarget; pendingRef
       asrModel:detail.parserConfig.asrModel,
       audioLanguage:detail.parserConfig.audioLanguage,
       imageModel:detail.parserConfig.imageModel,
+      ocrModel:detail.parserConfig.ocrModel,
       pictureOcrOnly:detail.parserConfig.pictureOcrOnly,
     };
   }

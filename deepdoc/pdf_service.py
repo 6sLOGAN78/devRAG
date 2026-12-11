@@ -26,6 +26,7 @@ class PDFOptions(BaseModel):
     page: StrictInt = Field(default=1, ge=1, le=1_000_000)
     zoom: int | float = Field(default=3, gt=0, le=3)
     thumbnail: StrictBool = False
+    page_sizes: StrictBool = False
     layout: StrictBool = False
     max_pages: StrictInt = Field(default=20000, ge=1, le=20000)
     max_text_bytes: StrictInt = Field(default=32 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
@@ -199,6 +200,8 @@ def process(operation: str, content: bytes, raw_options: dict[str, Any], ocr) ->
             path.write_bytes(content)
             if operation == "info":
                 result = {"schema_version": 1, "pages_total": pdf.count_pages(path)}
+                if options.page_sizes:
+                    result["page_sizes"] = pdf.page_sizes(path)
                 if options.thumbnail:
                     result["thumbnail"] = pdf.thumbnail_data_url(path)
                 return result

@@ -75,6 +75,8 @@ const SLUGS = [
   ["Ollama", "ollama"],
   ["OpenRouter", "openrouter"],
   ["OpenAI-Compatible", "openai-compatible"],
+  ["PaddleOCR", "paddleocr"],
+  ["Mistral", "mistral"],
 ] as const;
 
 const model = (provider: string, name: string, type: string): Model => ({
@@ -300,7 +302,7 @@ describe("row actions (UI-37, D-07)", () => {
     useWorkspaceStore.getState().initialise("u1", "t1", stored(memberships));
     renderPage();
     await screen.findByTestId("provider-row-openai");
-    expect(screen.getAllByTestId("provider-setup")).toHaveLength(5);
+    expect(screen.getAllByTestId("provider-setup")).toHaveLength(7);
     expect(screen.getAllByTestId("provider-delete")).toHaveLength(1);
   });
 
@@ -874,4 +876,22 @@ it("sets up approved local speech recognition without a credential or arbitrary 
   await user.click(screen.getByTestId("provider-submit"));
   await waitFor(()=>expect(writes("put")).toHaveLength(1));
   expect(bodyOf(writes("put")[0]!)).toEqual({tenant_id:"t1",provider:"deepdoc",instance_name:"default",models:[{name:"faster-whisper-tiny",type:"asr"}]});
+});
+
+it("sets up an OCR-only provider with a key and one pinned OCR model, never a chat or embedding model", async () => {
+  providers = build({});
+  const user = await openFrom("mistral", "Set up Mistral");
+  expect(screen.queryByTestId("field-embedding-model")).toBeNull();
+  expect(screen.queryByTestId("field-base-url")).toBeNull();
+  await user.type(screen.getByTestId("field-provider-key"), KEY);
+  await user.type(screen.getByTestId("field-chat-model"), "mistral-ocr-latest");
+  await user.click(screen.getByTestId("provider-submit"));
+  expect(await screen.findByText("Use an exact model id, not a latest alias.")).toBeInTheDocument();
+  expect(writes("put")).toHaveLength(0);
+  await user.clear(screen.getByTestId("field-chat-model"));
+  await user.type(screen.getByTestId("field-chat-model"), "mistral-ocr-2505");
+  await user.click(screen.getByTestId("provider-submit"));
+  await waitFor(() => expect(writes("put")).toHaveLength(1));
+  expect(bodyOf(writes("put")[0]!)).toMatchObject({ tenant_id: "t1", provider: "mistral", models: [{ name: "mistral-ocr-2505", type: "ocr" }] });
+  await expectNoKeyRetained();
 });

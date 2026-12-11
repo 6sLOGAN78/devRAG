@@ -9,7 +9,7 @@ from test.unit_test import test_phase5_records as phase5
 
 pytestmark = pytest.mark.unit
 FIRST_ROW = 232
-LAST_ROW = 257  # Extended by the plan that actually records each decision.
+LAST_ROW = 258  # Extended by the plan that actually records each decision.
 FINAL_ROW = 261
 STATUS = "accepted (auto, not user-reviewed)"
 REQUIRED_TITLES = [
@@ -36,6 +36,7 @@ REQUIRED_TITLES = [
     "Run dataset-wide enrichment jobs safely",
     "Delete derived results and download authorized artifacts",
     "Select Docling or MinerU parsing",
+    "Select PaddleOCR or Mistral OCR models",
 ]
 ROW = re.compile(r"^\| R-(\d+) \|")
 
@@ -85,3 +86,14 @@ def test_phase6_excludes_subsequent_phases(repo_root, tmp_path):
     original = (repo_root / ".planning/DECISIONS.md").read_text()
     (tmp_path / ".planning/DECISIONS.md").write_text(original + f"\n| R-262 | Future phase | Separate scope | {STATUS} | Fixture |\n")
     assert _rows(tmp_path) == _rows(repo_root)
+
+
+def test_r258_keeps_the_live_ocr_provider_gate_open_and_records_real_stack_evidence(repo_root):
+    row = _rows(repo_root)[258][0]
+    cells = _cells(row)
+    assert cells[1].startswith("Select PaddleOCR or Mistral OCR models")
+    assert "live PaddleOCR/Mistral gate is OPEN" in row and "credentials" in row and "probe budget" in row
+    assert "have NOT been run" not in row  # the real-stack tiers have now run
+    assert "integration 12/12" in row and "e2e (`e2e and not live_model`) 4/4" in row and "B-42" in row
+    assert "9/8" in row and "Zero external or paid calls" in row
+    assert not re.search(r"(?:sk|key)-[A-Za-z0-9]{12,}", row)  # no credential material in the record

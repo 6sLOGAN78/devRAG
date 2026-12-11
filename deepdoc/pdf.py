@@ -50,6 +50,31 @@ def count_pages(path: Path) -> int:
     return total
 
 
+def page_sizes(path: Path) -> dict[str, list[float]]:
+    """Displayed page size in PDF points per one-based page (the unit every external OCR box is converted to)."""
+    with PDFIUM_LOCK:
+        pdf = _open(path)
+        try:
+            total = len(pdf)
+            if total > MAX_PAGES:
+                raise FileTooLarge()
+            sizes: dict[str, list[float]] = {}
+            for index in range(total):
+                page = pdf[index]
+                try:
+                    width, height = page.get_size()
+                finally:
+                    page.close()
+                if not (0 < width <= 14400 and 0 < height <= 14400):
+                    raise FileDamaged()
+                sizes[str(index + 1)] = [float(width), float(height)]
+            return sizes
+        except PdfiumError:
+            raise FileDamaged() from None
+        finally:
+            pdf.close()
+
+
 def _to_display(rect: tuple[float, float, float, float], crop: tuple[float, float, float, float], rotation: int) -> tuple[float, float, float, float]:
     """Map a pdfium user-space rect (left, bottom, right, top) to (x0, top, x1, bottom) in the displayed page."""
     left, bottom, right, top = rect

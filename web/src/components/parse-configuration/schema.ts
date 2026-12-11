@@ -22,6 +22,7 @@ export const parseConfigSchema = z.object({
   asrModel:z.string().max(128).optional(),
   audioLanguage:z.string().regex(/^$|^[a-z]{2,3}$/).optional(),
   imageModel:z.string().max(128).optional(),
+  ocrModel:z.string().max(128).optional(),
   pictureOcrOnly:z.boolean().optional(),
   layoutRecognize: z.union([z.boolean(), z.string().max(64)]).optional().default(true),
   pageRanges: z.string().optional().default("").transform((value, context): [number, number][] => {

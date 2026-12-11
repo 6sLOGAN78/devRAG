@@ -25,7 +25,7 @@ export interface ProviderFormValues {
 
 export interface AddModelValues {
   modelId: string;
-  type: "chat" | "embedding" | "vision" | "asr";
+  type: "chat" | "embedding" | "vision" | "asr" | "ocr";
 }
 
 const ABSOLUTE_HTTP_URL = /^https?:\/\/\S+$/i;
@@ -125,11 +125,14 @@ export function providerSchema(spec: ProviderSpec, mode: ProviderMode, current?:
         const message = modelIdIssue(chat);
         if (message !== null) issue("chatModel", message);
       }
-      if (embedding !== "") {
+      if (spec.ocr) {
+        if (chat === "") issue("chatModel", "errors.model.idRequired");
+        if (/latest/i.test(chat)) issue("chatModel", "errors.model.idPinned");
+      } else if (embedding !== "") {
         const message = modelIdIssue(embedding);
         if (message !== null) issue("embeddingModel", message);
       }
-      if (chat === "" && embedding === "") issue("embeddingModel", "errors.provider.modelRequired");
+      if (!spec.ocr && chat === "" && embedding === "") issue("embeddingModel", "errors.provider.modelRequired");
     }
   });
 }
@@ -137,7 +140,7 @@ export function providerSchema(spec: ProviderSpec, mode: ProviderMode, current?:
 export const addModelSchema = z
   .object({
     modelId: z.string(),
-    type: z.enum(["chat", "embedding", "vision", "asr"]),
+    type: z.enum(["chat", "embedding", "vision", "asr", "ocr"]),
   })
   .superRefine((values, ctx) => {
     const message = modelIdIssue(values.modelId);
