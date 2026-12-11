@@ -132,11 +132,11 @@ def test_patch_changes_the_values_and_leaves_the_parse_state_and_chunks_alone(in
     assert (other["chunk_token_num"], other["delimiter"], other["overlapped_percent"]) == (256, "##", 10)
 
 
-def test_patch_refuses_a_method_that_is_not_built_and_a_bad_value(ingress: httpx.Client, owner: Account) -> None:
+def test_patch_refuses_an_unknown_method_and_a_bad_value(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
     doc = upload_text(ingress, owner, dataset_id, paragraphs(2))
-    resp = patch(ingress, owner, dataset_id, doc["id"], {"parser_id": "qa"})
-    assert resp.status_code == 400 and reason_of(resp) == "chunker_unavailable", resp.text
+    resp = patch(ingress, owner, dataset_id, doc["id"], {"parser_id": "unbuilt-test-method"})
+    assert resp.status_code == 400 and reason_of(resp) == "parser_invalid", resp.text
     resp = patch(ingress, owner, dataset_id, doc["id"], {"parser_config": {"chunk_token_num": 0}})
     assert resp.status_code == 400 and reason_of(resp) == "parser_config_invalid" and resp.json()["data"]["field"] == "chunk_token_num", resp.text
     assert detail(ingress, owner, dataset_id, doc["id"])["chunk_token_num"] == 512
@@ -174,13 +174,13 @@ def test_patch_during_a_running_parse_is_409_parse_running(ingress: httpx.Client
     assert detail(ingress, owner, dataset_id, doc["id"])["chunk_token_num"] == 512
 
 
-def test_dataset_update_refuses_a_method_that_is_not_built(ingress: httpx.Client, owner: Account) -> None:
+def test_dataset_update_accepts_qa_and_refuses_an_unknown_method(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
     resp = call(ingress, "PUT", f"{DATASETS}/{dataset_id}", owner.token, {"parser_id": "qa"})
-    assert resp.status_code == 400 and reason_of(resp) == "chunker_unavailable", resp.text
-    assert ok(call(ingress, "GET", f"{DATASETS}/{dataset_id}", owner.token))["parser_id"] == "naive"
+    assert ok(resp)["parser_id"] == "qa"
     resp = call(ingress, "PUT", f"{DATASETS}/{dataset_id}", owner.token, {"parser_id": "bogus"})
     assert resp.status_code == 400 and reason_of(resp) == "dataset_invalid", "an unknown id keeps the Phase 3 answer"
+    assert ok(call(ingress, "GET", f"{DATASETS}/{dataset_id}", owner.token))["parser_id"] == "qa"
 
 
 # ----------------------------------------------------------------------------- who and where

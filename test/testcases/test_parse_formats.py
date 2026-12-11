@@ -32,13 +32,13 @@ from test.helpers.ingest import (
     upload_text,
     wait_run,
 )
+from test.helpers.uploads import sql
 from test.testcases.conftest import BASE_URL
 from test.testcases.test_dataset_flow import create, workspace
 from test.testcases.test_provider_flow import api, ok
 
 pytestmark = pytest.mark.e2e
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 64
 SUFFIXES = (".txt", ".md", ".csv", ".json", ".html", ".docx", ".xlsx", ".pptx")
 MIME = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -226,7 +226,8 @@ def test_a_document_value_wins_over_the_dataset_default(ingress: httpx.Client, o
 
 def test_a_type_without_a_parser_is_not_parseable_and_a_parse_is_refused(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
-    doc = upload_text(ingress, owner, dataset_id, PNG, "picture.png", mime="image/png")
+    doc = upload_text(ingress, owner, dataset_id, paragraphs(1))
+    sql("UPDATE `document` SET `suffix` = %s WHERE `id` = %s", ("legacy", doc["id"]))
     row = doc_row(ingress, owner, dataset_id, doc["id"])
     assert row["parseable"] is False
     resp = start_parse(ingress, owner, dataset_id, [doc["id"]])
@@ -234,20 +235,22 @@ def test_a_type_without_a_parser_is_not_parseable_and_a_parse_is_refused(ingress
     assert task_rows(doc["id"]) == [] and doc_row(ingress, owner, dataset_id, doc["id"])["run"] == "0"
 
 
-def test_an_unbuilt_chunker_is_refused_everywhere_and_nothing_falls_back_to_naive(ingress: httpx.Client, owner: Account) -> None:
+def test_an_unknown_chunker_is_refused_by_both_settings_routes(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
     doc = upload_text(ingress, owner, dataset_id, paragraphs(3))
-    patched = api(ingress, "PATCH", f"/api/v1/datasets/{dataset_id}/documents/{doc['id']}", owner.token, body={"parser_id": "qa"})
-    assert patched.status_code == 400 and reason_of(patched) == "chunker_unavailable", patched.text
-    put = api(ingress, "PUT", f"/api/v1/datasets/{dataset_id}", owner.token, body={"parser_id": "qa"})
-    assert put.status_code == 400 and reason_of(put) == "chunker_unavailable", put.text
+    unknown = {"parser_id": "unbuilt-test-method"}
+    patched = api(ingress, "PATCH", f"/api/v1/datasets/{dataset_id}/documents/{doc['id']}", owner.token, body=unknown)
+    assert patched.status_code == 400 and reason_of(patched) == "parser_invalid", patched.text
+    put = api(ingress, "PUT", f"/api/v1/datasets/{dataset_id}", owner.token, body=unknown)
+    assert put.status_code == 400 and reason_of(put) == "dataset_invalid", put.text
     assert doc_row(ingress, owner, dataset_id, doc["id"])["parser_id"] == "naive"
     assert dataset_row(ingress, owner, dataset_id)["parser_id"] == "naive"
 
 
-def test_a_document_uploaded_with_an_unbuilt_chunker_is_refused_at_parse_until_changed_to_naive(ingress: httpx.Client, owner: Account, settings: Settings) -> None:
+def test_a_document_with_a_retired_chunker_is_refused_at_parse_until_changed_to_naive(ingress: httpx.Client, owner: Account, settings: Settings) -> None:
     dataset_id = new_dataset(ingress, owner)
-    doc = upload_text(ingress, owner, dataset_id, paragraphs(3), params={"parser_id": "qa"})
+    doc = upload_text(ingress, owner, dataset_id, paragraphs(3))
+    sql("UPDATE `document` SET `parser_id` = %s WHERE `id` = %s", ("unbuilt-test-method", doc["id"]))
     resp = start_parse(ingress, owner, dataset_id, [doc["id"]])
     assert resp.status_code == 400 and reason_of(resp) == "chunker_unavailable", resp.text
     assert task_rows(doc["id"]) == [] and doc_row(ingress, owner, dataset_id, doc["id"])["run"] == "0"

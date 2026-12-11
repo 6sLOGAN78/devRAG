@@ -1257,6 +1257,9 @@ def sweep(ingress: httpx.Client) -> Iterator[Sweep]:
             sweep_tenant_rows(s, world)
             sweep_provider_rows(s, world)
             sweep_model_rows(s, world)
+            backends = "/api/v1/parser-backends"
+            s.req(f"GET {backends}", "success as owner", "GET", backends, world.a.token)
+            s.errors(f"GET {backends}", "GET", backends)
             sweep_dataset_rows(s, world)
             sweep_upload_rows(s, world)
             sweep_document_rows(s, world)

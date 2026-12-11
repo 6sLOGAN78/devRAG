@@ -1095,7 +1095,11 @@ def upload_file(w: World, token: str, dataset_id: str, *, query: Mapping[str, st
 def check_documents_upload(w: World) -> None:
     """POST /api/v1/documents/upload: nobody outside A reaches A's datasets, nothing appears under A's prefix, and a workspace uploads into its own."""
     before = w.snapshot()
-    assert len(before["objects"]) == 4, "A's world holds four uploaded documents (three team, one private)"
+    uploaded_ids = [doc["id"] for doc in (*w.a_team_documents, *w.a_private_documents, w.a_text_document)]
+    uploaded_keys = {
+        key for (key,) in sql("SELECT `location` FROM `document` WHERE `id` IN (%s, %s, %s, %s)", tuple(uploaded_ids))
+    }
+    assert len(uploaded_keys) == 4 and uploaded_keys <= set(before["objects"]), "A's four original uploads are in storage"
     smuggle = {"tenant_id": w.a.tenant_id, "user_id": w.a.user_id}
     for dataset in (w.a_team_dataset, w.a_private_dataset):
         dataset_id = str(dataset["id"])

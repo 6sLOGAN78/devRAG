@@ -26,6 +26,7 @@ from test.helpers.ingest import (
     upload_text,
     wait_run,
 )
+from test.helpers.uploads import sql
 from test.helpers.wait import wait_until
 from test.testcases.conftest import BASE_URL
 from test.testcases.test_dataset_flow import create, workspace
@@ -36,7 +37,6 @@ pytestmark = pytest.mark.e2e
 CHUNKS = 40
 LONG = 200  # four batches of 64, so a slow provider leaves time to cancel between them
 FORBIDDEN = {"code": 403, "message": "forbidden", "data": None}
-PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 64
 
 
 def reason_of(resp: httpx.Response) -> object:
@@ -195,7 +195,8 @@ def test_an_api_token_of_the_owner_parses_as_its_subject(ingress: httpx.Client, 
 
 def test_a_file_type_that_cannot_be_parsed_is_400_parse_unavailable(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
-    doc = upload_text(ingress, owner, dataset_id, PNG, "picture.png", mime="image/png")
+    doc = upload_text(ingress, owner, dataset_id, paragraphs(1))
+    sql("UPDATE `document` SET `suffix` = %s WHERE `id` = %s", ("legacy", doc["id"]))
     resp = start_parse(ingress, owner, dataset_id, [doc["id"]])
     assert resp.status_code == 400 and reason_of(resp) == "parse_unavailable", resp.text
     assert task_rows(doc["id"]) == [] and doc_row(ingress, owner, dataset_id, doc["id"])["run"] == "0"
@@ -203,7 +204,8 @@ def test_a_file_type_that_cannot_be_parsed_is_400_parse_unavailable(ingress: htt
 
 def test_a_chunking_method_that_is_not_built_is_400_chunker_unavailable(ingress: httpx.Client, owner: Account) -> None:
     dataset_id = new_dataset(ingress, owner)
-    doc = upload_text(ingress, owner, dataset_id, paragraphs(3), params={"parser_id": "qa"})
+    doc = upload_text(ingress, owner, dataset_id, paragraphs(3))
+    sql("UPDATE `document` SET `parser_id` = %s WHERE `id` = %s", ("unbuilt-test-method", doc["id"]))
     resp = start_parse(ingress, owner, dataset_id, [doc["id"]])
     assert resp.status_code == 400 and reason_of(resp) == "chunker_unavailable", resp.text
     assert task_rows(doc["id"]) == []
