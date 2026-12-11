@@ -17,8 +17,8 @@ from rag.queue.valkey_streams import ValkeyStreamQueue
 from rag.svr.control import TaskControl
 from rag.svr.failure import format_failure_line
 from rag.svr.heartbeat import TaskWatcher
-from rag.svr.progress import RollUpDaemon, reconcile_once, rollup_once
-from rag.svr.task_lock import TaskLock
+from rag.svr.progress import LOCK_NAME, LOCK_TTL_SECONDS, RollUpDaemon, reconcile_once, rollup_once
+from rag.svr.task_lock import TaskLock, open_client
 from test.helpers.accounts import AccountRegistry
 from test.helpers.fake_provider import FakeProvider, running_fake_provider
 from test.helpers.ingest import (
@@ -63,8 +63,17 @@ def fake() -> Iterator[FakeProvider]:
 
 
 @pytest.fixture
-def world(registry, fake) -> World:
-    return make_pipeline_world(registry, fake)
+def world(registry, fake) -> Iterator[World]:
+    world = make_pipeline_world(registry, fake)
+    # The tests publish task state and invoke rollup_once themselves. Hold the
+    # daemon lease while they control the timing of each transition.
+    with open_client(world.settings) as client:
+        lock = TaskLock.named(client, world.settings.ingest.queue_prefix, LOCK_NAME, 30)
+        wait_until(lock.acquire, timeout=LOCK_TTL_SECONDS + 1, describe=lambda: "roll-up lease")
+        try:
+            yield world
+        finally:
+            assert lock.release(), "the roll-up lease expired before the test finished"
 
 
 @pytest.fixture
