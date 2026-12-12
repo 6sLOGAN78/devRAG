@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Measure per-container memory of the devrag-stack project against its mem_limit (R-72).
 
-Fails when any container exceeds its limit or the total exceeds the dev budget. With --record the
-measured table replaces the body under 'Dev memory budget (measured)' in .planning/DECISIONS.md.
+Fails when any container exceeds its limit or the measured services exceed the dev budget.
+With --phase4, the original budget covers the Phase 4 services. TEI and DeepDoc are checked
+against their own limits and included in the reported full-stack total. With --record the table
+replaces the body under 'Dev memory budget (measured)' in .planning/DECISIONS.md.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DECISIONS = ROOT / ".planning" / "DECISIONS.md"
 HEADING = "## Dev memory budget (measured)"
 BUDGET_MIB = 3891  # 3.8 GiB
+LATER_PROFILE_LIMITS_MIB = {"deepdoc": 3072, "tei": 3072}
 UNITS = {"B": 1 / 1048576, "KIB": 1 / 1024, "MIB": 1.0, "GIB": 1024.0, "KB": 1 / 1000 * 0.953674, "MB": 0.953674, "GB": 953.674}
 
 
@@ -57,7 +60,29 @@ def free_ram_mib() -> int:
     return 0
 
 
-def render(rows: list[dict[str, object]], total: float, disk: str, run_no: str) -> str:
+def check_budget(rows: list[dict[str, object]], *, phase4: bool = False) -> tuple[float, list[str]]:
+    budget_total = 0.0
+    failures = []
+    for row in rows:
+        service = str(row["service"])
+        limit = float(row["limit_mib"])  # type: ignore[arg-type]
+        profile_limit = LATER_PROFILE_LIMITS_MIB.get(service) if phase4 else None
+        if profile_limit is not None and not 0 < limit <= profile_limit:
+            failures.append(f"{service} needs a container limit of at most {profile_limit} MiB")
+        measured = row["used_mib"]
+        if measured is None:
+            continue
+        used = float(measured)  # type: ignore[arg-type]
+        if limit and used > limit:
+            failures.append(f"{service} exceeds its limit")
+        if profile_limit is None:
+            budget_total += used
+    if budget_total > BUDGET_MIB:
+        failures.append("Phase 4 services exceed budget" if phase4 else "total exceeds budget")
+    return budget_total, failures
+
+
+def render(rows: list[dict[str, object]], total: float, disk: str, run_no: str, phase4_total: float | None = None) -> str:
     today = dt.date.today().isoformat()
     lines = [
         f"Measured with `docker stats --no-stream` on {today}, on this development host only (run {run_no}, after the full suites). Not a portable figure.",
@@ -69,10 +94,15 @@ def render(rows: list[dict[str, object]], total: float, disk: str, run_no: str) 
         limit = r["limit_mib"] or "none"
         used = "not running (one-shot, exited)" if r["used_mib"] is None else r["used_mib"]
         lines.append(f"| {r['service']} | {limit} | {used} |")
-    lines += [
-        "",
-        f"Total measured: {total:.1f} MiB (budget {BUDGET_MIB} MiB). Host available RAM at measurement: {free_ram_mib()} MiB. Host free disk after the run: {disk or 'unknown'}.",
-    ]
+    lines.append("")
+    if phase4_total is None:
+        lines.append(f"Total measured: {total:.1f} MiB (budget {BUDGET_MIB} MiB).")
+    else:
+        lines.append(
+            f"Phase 4 services: {phase4_total:.1f} MiB (budget {BUDGET_MIB} MiB). "
+            f"Full stack: {total:.1f} MiB. TEI and DeepDoc each have a 3,072 MiB limit."
+        )
+    lines.append(f"Host available RAM at measurement: {free_ram_mib()} MiB. Host free disk after the run: {disk or 'unknown'}.")
     return "\n".join(lines)
 
 
@@ -87,6 +117,7 @@ def record(body: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--project", default="devrag-stack")
+    ap.add_argument("--phase4", action="store_true", help="apply the original budget to Phase 4 services")
     ap.add_argument("--record", action="store_true", help="write the table into .planning/DECISIONS.md")
     ap.add_argument("--run", default="1")
     ap.add_argument("--disk-free", default="")
@@ -96,20 +127,27 @@ def main() -> int:
         print(f"no containers for project {args.project}", file=sys.stderr)
         return 1
     total = sum(float(r["used_mib"]) for r in rows if r["used_mib"] is not None)
+    budget_total, failures = check_budget(rows, phase4=args.phase4)
     out_dir = ROOT / "ragflow-logs"
     out_dir.mkdir(exist_ok=True)
     stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
-    (out_dir / f"clean-room-memory-{stamp}.json").write_text(json.dumps({"rows": rows, "total_mib": total}, indent=2))
-    failures = []
+    sample = {
+        "rows": rows,
+        "total_mib": total,
+        "budget_scope": "phase4" if args.phase4 else "full",
+        "budget_total_mib": budget_total,
+        "budget_mib": BUDGET_MIB,
+    }
+    (out_dir / f"clean-room-memory-{stamp}.json").write_text(json.dumps(sample, indent=2))
     for r in rows:
         print(f"{r['service']}: {r['used_mib']} MiB (limit {r['limit_mib']})")
-        if r["used_mib"] is not None and r["limit_mib"] and float(r["used_mib"]) > float(r["limit_mib"]):  # type: ignore[arg-type]
-            failures.append(f"{r['service']} exceeds its limit")
-    print(f"total: {total:.1f} MiB (budget {BUDGET_MIB})")
-    if total > BUDGET_MIB:
-        failures.append("total exceeds budget")
+    if args.phase4:
+        print(f"Phase 4 services: {budget_total:.1f} MiB (budget {BUDGET_MIB} MiB)")
+        print(f"full stack: {total:.1f} MiB")
+    else:
+        print(f"total: {total:.1f} MiB (budget {BUDGET_MIB})")
     if args.record:
-        record(render(rows, total, args.disk_free, args.run))
+        record(render(rows, total, args.disk_free, args.run, budget_total if args.phase4 else None))
     if failures:
         print("FAIL: " + "; ".join(failures), file=sys.stderr)
         return 1
