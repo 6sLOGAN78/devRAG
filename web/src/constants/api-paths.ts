@@ -153,3 +153,9 @@ export const chatPath = (id: string): string => resolveUnder("python", "/api/v1/
 export const chatSessionsPath = (id: string): string => `${chatPath(id)}/sessions`;
 export const chatSessionPath = (chatId: string, sessionId: string): string => `${chatSessionsPath(chatId)}/${enc(sessionId)}`;
 export const messageFeedbackPath = (chatId: string, sessionId: string, messageId: string): string => `${chatSessionPath(chatId, sessionId)}/messages/${enc(messageId)}/feedback`;
+
+export const agentsPath = resolve("python", "/api/v1/agents");
+export const agentCompletionsPath = resolve("python", "/api/v1/agents/chat/completions");
+export function agentPath(agentId: string): string {
+  return resolveUnder("python", "/api/v1/agents/", encodeURIComponent(agentId));
+}
