@@ -1,7 +1,8 @@
 ---
 phase: 04-ingestion-pipeline
 item: clean-room exit gate (plan 04-35 task 3)
-status: deferred
+status: done
+completed_on: 2026-12-12
 deferred_on: 2026-10-19
 deferred_by: user ("stop that check, make a doc so we can check later, and finish phase 4")
 blocker: B-36
@@ -9,25 +10,36 @@ blocker: B-36
 
 # Phase 4 deferred check: three clean-room runs
 
-The Phase 4 exit gate is three consecutive passes of `scripts/clean_room.sh --runs 3`. Each run stops the stack, rebuilds it from scratch and runs every test tier. The gate has **not** passed. The user decided on 2026-10-19 to close Phase 4 now and run the gate later. This file says what was done, what is still unproven, and how to finish it.
+Three fresh clean-room runs passed on December 12, 2026. Each run reset the five authorized volumes, rebuilt the stack and passed all test tiers and the approved memory checks. The user had deferred the gate on October 19. [Gate log](04-35-GATE-LOG.md)
+
+On December 11, 2026, the user authorized deletion without backup of the `devrag-stack` volumes during the three Phase 4 runs and approved a total OpenRouter ceiling of $1 for the Phase 4 verification. The project check verified that the containers belong to this checkout. The volumes cover MySQL, Elasticsearch, MinIO, Valkey and the TEI model cache. The current broad selection includes later phases. Use the historical 17 Phase 4 live cases and enforce the total budget across runs before resetting the project.
+
+The first budgeted attempt removed the five approved volumes and rebuilt a healthy stack with DeepDoc and TEI. The test runner excludes `live_model` from the ordinary tiers and selects the historical Phase 4 live modules explicitly. Both configured models answered through the shared budget relay before the reset.
+
+The fresh-stack unit tier flagged the Phase 3 blocker status and inherited DeepDoc profile in the OpenRouter preflight fixtures. On retry, 2,853 unit tests passed with eight skips, and all 1,012 local integration tests passed. The ordinary E2E tier stopped the retry with 998 passes and 16 failures. The failures reflected changes to parser support, OCR settings, document metadata and parser routes. The updated checks passed in a focused run on December 12 (211 passed, 18 deselected). The previous retry reached neither the serial tier nor the paid tier.
+
+The next fresh stack reached health in 649 seconds. Its unit tier passed 2,853 tests with eight skips. The integration tier passed 1,011 of 1,012 tests. The live roll-up daemon could finish a fixture document before the test completed its own roll-up call. The fixture now holds the same Valkey lease as the daemon while it controls the transition. All 23 roll-up integration tests passed with the fix. This attempt stopped at integration, before paid requests.
+
+The fresh rerun after the fixture fix reached health in 86 seconds. It passed 2,853 unit tests with eight skips, 1,012 local integration tests, 1,014 ordinary E2E tests, 13 serial E2E tests, all Go tiers, 2,212 frontend unit tests and all 17 budgeted Python checks against OpenRouter. The live frontend tier passed 57 tests and stopped on the four inspector checks during setup when DeepDoc returned unavailable. In a focused rerun, the inspector reached the UI and returned three valid boxes where the test expected one. The fixture now waits for the real page count and tests the bounds of every returned box. At that stop, the ledger contained 29 requests and $0.2136 reserved. The run is recorded in `ragflow-logs/phase4-clean-room/dec12-rerun.log`.
+
+After that fix, all 57 local browser checks passed with one worker. Stack memory measured 3,670.0 MiB against the 3,891 MiB budget after the suites. The fresh sequence is recorded in `ragflow-logs/phase4-clean-room/after-inspector-fix.log`. The runner checks the local browser suites before the two OpenRouter suites.
+
+The fresh run passed every test tier, including 57 local browser checks, 17 OpenRouter Python checks and four OpenRouter browser checks. Its original memory command stopped at 5,369.3 MiB against the aggregate 3,891 MiB check. The user approved applying that budget to the original Phase 4 services and enforcing the separate 3,072 MiB TEI and DeepDoc limits. Run 1 passed under that scope using the original captured sample. Phase 4 services used 2,548.9 MiB. TEI used 2,209.8 MiB and DeepDoc used 610.6 MiB. The recheck records the original sample and its checksum in `ragflow-logs/phase4-clean-room/run-1-memory-recheck.json`.
+
+Runs 2 and 3 passed and are in `ragflow-logs/phase4-clean-room/remaining-runs.log`. The continuation exited 0. Run 2 recorded 2,589.7 MiB for Phase 4 and 4,781.5 MiB for the full stack. Run 3 recorded 2,418.5 MiB for Phase 4 and 4,003.7 MiB for the full stack. The scoped recorder retains the full total and checks each service's configured limit. The ledger ended at 107 requests and $0.7782 reserved.
+
+The test-only runner lives at `ragflow-logs/phase4-clean-room/tools/clean-room.sh`. The run logs and `openrouter-reservations.jsonl` are in its parent directory. The relay records a conservative cost reservation before forwarding each request to OpenRouter. Its shared allocation is $0.95 within the user's $1 ceiling, including the $0.0254 reserved for preflight. The runner rebuilds the current app and DeepDoc images, provisions TEI from the pinned public model artifact and points the test stack at the relay through a Compose overlay.
 
 ## How to run it later
 
-From the repository root, with the stack's own containers only (no `devRag_@` checkout running under project `devrag-stack`):
+Start the budget relay with the existing ledger and verify the project owns all five authorized volumes. Run from this checkout's root:
 
 ```bash
-PREFLIGHT_ALLOW_LOW_MAP_COUNT=1 LIVE_BASE_URL=http://127.0.0.1:8088 scripts/clean_room.sh --runs 3
+CLEAN_ROOM_DEEPDOC=1 bash ragflow-logs/phase4-clean-room/tools/clean-room.sh --runs 3
 ```
 
-- `PREFLIGHT_ALLOW_LOW_MAP_COUNT=1` is needed while the host has `vm.max_map_count` 65530. Elasticsearch runs at that value on this host. The permanent fix needs the user's own `sudo sysctl -w vm.max_map_count=262144`. After that the flag can be dropped.
-- One attempt takes roughly 30 to 40 minutes per run. The live tier calls the real OpenRouter API and needs the key the Phase 3 live tests use.
+- The host reported `vm.max_map_count=262144` on December 12. The live tier uses the OpenRouter key from local `docker/.env` through the relay.
 - Pass condition: the log ends with `clean-room: 3 run(s) passed` and exit 0. Append that line to `04-35-GATE-LOG.md`.
-
-## When it passes
-
-1. Append the result to `04-35-GATE-LOG.md`.
-2. In `04-VALIDATION.md`, set `nyquist_compliant: true`, `wave_0_complete: true` and `status: approved`, then remove the "NOT approved" note.
-3. Close B-36 in `.planning/BLOCKERS.md` and set this file's `status: done`.
 
 ## Attempts so far (2026-10-19)
 
@@ -60,12 +72,6 @@ Run outside the clean room on 2026-10-19, against a stack rebuilt from the curre
 | Web live (vitest) | 14 files, 57 tests passed on rerun. One earlier run failed the Phase 3 Models page test 4 times right after heavy live provider use; it passed alone and in the full rerun (see "Known flaky" below) |
 | CI gates (`scripts/ci/run_all.py`) | 7 of 7 |
 
-## What is still unproven
-
-- **Three consecutive runs from a wiped stack.** No attempt has passed even one full run. Every tier has passed on its own, but not all in one run from a clean stack.
-- **The `memory` step** of the gate (`scripts/record_memory.py --record`). The executor limit itself was measured in plan 04-35: a 201 MiB peak against the 384m limit (R-188).
-- **Repeatability of the live tier.** It depends on OpenRouter being reachable.
-
 ## Known flaky or environment-dependent items
 
 - **Live tier and network:** the live tier fails outright, not skipped (D-04), when OpenRouter cannot be reached. A failure there with `provider_unreachable` in the app log is the network, not the code.
@@ -73,4 +79,4 @@ Run outside the clean room on 2026-10-19, against a stack rebuilt from the curre
 
 ## Requirements affected
 
-The gate is the last proof for TEST-11, E2E-05 and E2E-06. Each of these is covered by passing tests in its own tier (see the table above), so they are recorded as complete. The three-run repeat is what stays open, under this file and B-36.
+The three-run gate completed the repeatability proof for TEST-11, E2E-05 and E2E-06. The verification and validation records reflect that result. [Verification](04-VERIFICATION.md) · [Validation](04-VALIDATION.md)

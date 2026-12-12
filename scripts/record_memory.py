@@ -109,7 +109,7 @@ def render(rows: list[dict[str, object]], total: float, disk: str, run_no: str, 
 def record(body: str) -> None:
     text = DECISIONS.read_text()
     idx = text.index(HEADING)
-    nxt = re.search(r"^## ", text[idx + len(HEADING):], re.M)
+    nxt = re.search(r"^(?:#{1,6} |\| R-\d+ \|)", text[idx + len(HEADING):], re.M)
     end = idx + len(HEADING) + nxt.start() if nxt else len(text)
     DECISIONS.write_text(text[: idx + len(HEADING)] + "\n\n" + body + "\n" + ("\n" + text[end:] if nxt else ""))
 

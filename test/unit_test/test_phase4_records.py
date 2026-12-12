@@ -85,7 +85,8 @@ def test_every_phase4_row_exists_once_and_is_well_formed(repo_root):
         assert len(cells) == 5, f"R-{n}: expected 5 cells, got {len(cells)}"
         assert cells[1], f"R-{n}: empty title"
         assert cells[2], f"R-{n}: empty resolution"
-        assert cells[3] == STATUS, f"R-{n}: status is {cells[3]!r}"
+        expected_status = "user-confirmed" if n in {189, 190} else STATUS
+        assert cells[3] == expected_status, f"R-{n}: status is {cells[3]!r}"
         assert cells[4], f"R-{n}: empty source"
         assert not re.search(r"\bproposed\b", rows[n][0], re.I), f"R-{n}: contains 'proposed'"
 

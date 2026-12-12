@@ -1,5 +1,6 @@
 import pytest
 
+from scripts import record_memory
 from scripts.record_memory import check_budget
 
 pytestmark = pytest.mark.unit
@@ -33,3 +34,14 @@ def test_phase4_enforces_core_total_and_each_later_profile_limit():
             "Phase 4 services exceed budget",
         ],
     )
+
+
+def test_record_preserves_decisions_after_the_memory_report(tmp_path, monkeypatch):
+    decisions = tmp_path / "DECISIONS.md"
+    remaining_decisions = "| R-179 | Cancel totals | Recorded decision |\n\n## Next section\nKeep this too.\n"
+    decisions.write_text(f"# Decisions\n\n{record_memory.HEADING}\n\nOld sample.\n" + remaining_decisions)
+    monkeypatch.setattr(record_memory, "DECISIONS", decisions)
+
+    record_memory.record("New sample.")
+
+    assert decisions.read_text() == f"# Decisions\n\n{record_memory.HEADING}\n\nNew sample.\n\n" + remaining_decisions

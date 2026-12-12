@@ -21,3 +21,17 @@ Append-only record. No secrets, only PASS/FAIL lines and figures.
 - Pre-check of every remaining tier against the running stack: all PASS (e2e 662, e2e-serial 13, live_model 17 after `ed9e383`, Go race/integration+e2e/manual/cgo, vitest unit 1703, vitest live 57).
 - GATE ATTEMPT 5: run 1 PASS project-guard, stop, preflight, up, wait_stack, unit (2055), integration (643), e2e (662), e2e-serial (13); FAIL live-model: OpenRouter unreachable from the container (`provider_unreachable`, `ERROR_CONNECTION`). Live tier rerun minutes later: 17 passed.
 - GATE ATTEMPT 6: started, then stopped at the user's request. The gate is DEFERRED; see `04-DEFERRED-CLEAN-ROOM.md`. `clean-room: 3 run(s) passed` still does not appear in this log.
+
+## December 12, 2026 clean-room runs
+
+The user authorized the five `devrag-stack` volume resets and a $1 OpenRouter ceiling. The 3,891 MiB memory cap applies to Phase 4 services. TEI and DeepDoc each retain a 3,072 MiB cap. The full-stack total is recorded for each run.
+
+| Run | Result | Phase 4 MiB | DeepDoc MiB | TEI MiB | Full stack MiB |
+|---|---|---:|---:|---:|---:|
+| 1 | PASS using the original memory sample and confirmed scope | 2,548.9 | 610.6 | 2,209.8 | 5,369.3 |
+| 2 | PASS | 2,589.7 | 606.6 | 1,585.2 | 4,781.5 |
+| 3 | PASS | 2,418.5 | 502.8 | 1,082.4 | 4,003.7 |
+
+Run 1 passed 2,853 Python unit tests with eight skips, 1,012 local integration tests, 1,014 ordinary E2E tests, 13 serial E2E tests and 17 live Python checks. Runs 2 and 3 repeated those results and passed two additional memory-budget unit checks. All three runs passed the Go tiers, 2,212 frontend unit tests, 57 local browser checks and four live provider browser checks. Runs 2 and 3 finished in 2,962 and 2,963 seconds. The continuation exited 0 with `clean-room: runs 2 through 3 passed`. The original run 1 memory result and scope recheck are retained together. [Run evidence](04-DEFERRED-CLEAN-ROOM.md)
+
+**Result:** Three fresh clean-room runs passed. The shared ledger recorded 107 requests with $0.7782 in conservative reservations, below the approved $1 ceiling. The app and worker returned to their regular Compose configuration after testing.

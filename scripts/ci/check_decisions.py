@@ -17,7 +17,7 @@ ALLOWED = {"user-confirmed", "accepted (auto, not user-reviewed)", "open"}
 #   103 generic login failure (D-04), 104 reset code policy (D-05..D-08), 105 API/shared tokens (D-10, D-12),
 #   106 invitations and membership (D-14..D-16), 108 default model ids (D-22), 109 approved dependencies (D-20).
 # Rows decided by research, the planner or the orchestrator (D-24..D-31, R-112..R-114) are never listed here.
-CONFIRMED = {3, 17, 18, 48, 49, 87, 33, 36, 91, 95, 98, 100, 101, 102, 103, 104, 105, 106, 108, 109}
+CONFIRMED = {3, 17, 18, 48, 49, 87, 33, 36, 91, 95, 98, 100, 101, 102, 103, 104, 105, 106, 108, 109, 189, 190}
 ROW = re.compile(r"^\| R-(\d+) \|")
 
 

@@ -1,46 +1,27 @@
 ---
 phase: 04-ingestion-pipeline
-verified: 2026-10-19
-status: human_needed
+verified: 2026-12-12
+status: passed
 score: 5/5 success criteria verified; 60/60 requirement IDs claimed by a plan (56 satisfied, 4 partial by design under D-27); 0 gaps
 overrides_applied: 0
 gaps: []
 deferred:
-  - item: "Three consecutive clean-room runs (scripts/clean_room.sh --runs 3), plan 04-35 task 3, B-36"
-    decided_by: "user, 2026-10-19 ('stop that check, make a doc so we can check later, and finish phase 4')"
-    record: "04-DEFERRED-CLEAN-ROOM.md, 04-35-GATE-LOG.md, .planning/BLOCKERS.md B-36"
-    effect: "Final proof for TEST-11, E2E-05, E2E-06. Not passed even once end to end. 04-VALIDATION.md stays status: draft, nyquist_compliant: false."
   - item: "CHUNK-17, PARSE-09, PARSE-11, UI-14 remainder (traditional-to-simplified Chinese, dictionary tokenizer, embedded images in DOCX and PPTX, layout toggle, auto-keyword count)"
     addressed_in: "Phase 6"
     evidence: "ROADMAP.md Phase 6 'Moved from Phase 4 (D-27)' note; REQUIREMENTS.md rows marked Partial"
-human_verification:
-  - test: "Box alignment on the chunk inspector page image (UI-16, B-35)"
-    expected: "On page 1 and page 13 of the 13-page PDF the highlighted rectangle sits on the text of the selected chunk. Neighbouring chunks cut from one text block may show the same rectangle (R-190)."
-    why_human: "Real Chrome tests only prove the box is inside the image and the page is right; whether it covers the right text needs an eye on devrag-inspector-box-page1.png and devrag-inspector-box-page13.png"
-  - test: "Chinese draft copy review (B-18, B-35)"
-    expected: "Every Phase 4 file under web/src/locales/areas/zh/ (chunking, details, editor, failures, inspector, parsing, viewer) reads correctly to a Chinese reader"
-    why_human: "Key parity with English is tested; the text itself was written by an agent and never reviewed"
-  - test: "Confirm the PDF page cap of 20,000 (B-34, R-189)"
-    expected: "User confirms 20,000 pages or names another number; it is the single value ParseLimits.max_pages"
-    why_human: "No document under docs/ gives a figure; an agent chose it in plan 04-08"
-  - test: "Decide whether finer PDF chunk boxes are wanted (R-190, B-35)"
-    expected: "Accept that chunks cut from one PDF text block share the block's rectangle, or ask for line-level boxes"
-    why_human: "Product decision about a known limitation, not a defect against any stated criterion"
-  - test: "Run the deferred clean-room gate (B-36)"
-    expected: "scripts/clean_room.sh --runs 3 ends with 'clean-room: 3 run(s) passed'; then approve 04-VALIDATION.md and close B-36"
-    why_human: "User deferred it; it stops and rebuilds the stack, costs real OpenRouter calls, and I was told not to run it"
+human_verification: []
 ---
 
 # Phase 4: Ingestion Pipeline Verification Report
 
 **Phase goal:** A user can start parsing an uploaded document and watch it become searchable chunks, produced by a background worker that survives crashes, retries and cancellation.
-**Verified:** 2026-10-19
-**Status:** human_needed. Every success criterion and every requirement holds against the running stack and the code. Nothing is a gap. Status is not `passed` because the user deferred the three-run clean-room exit gate and four human checks are open.
-**Re-verification:** No, initial verification.
+**Verified:** 2026-12-12
+**Status:** Passed. All three clean-room runs passed the approved memory checks and budgeted OpenRouter tiers. On December 11, 2026, the user accepted the Chinese copy, the 20,000-page PDF cap and shared text-block highlight boxes. The assistant reviewed fresh Chrome screenshots and verified that highlights align with selected text on pages 1 and 13. [Gate log](04-35-GATE-LOG.md) · [UAT evidence](04-HUMAN-UAT.md)
+**Initial verification:** 2026-10-19.
 
 Evidence types used below: **RUN** = I ran it in this session; **GATE** = taken from the committed gate records (`04-35-GATE-LOG.md`, `04-DEFERRED-CLEAN-ROOM.md`, plan summaries); **CODE** = read in the source; **NOT** = not verified.
 
-## Test runs in this session (stack healthy, web on 8088)
+## Initial verification runs (web on 8088)
 
 | Command | Result |
 |---|---|
@@ -112,15 +93,15 @@ All 60 requirement IDs of the roadmap line appear in the frontmatter of at least
 | Index | IDX-01..03, 07, 14 | SATISFIED | batch 64, truncation at the driver, L2 norm, deterministic ids, delete removes chunks; `test_indexing`, `test_delete_chunks_flow`, live vector-norm test |
 | Documents | DOC-09..13, 20..23 | SATISFIED | parse, cancel, re-parse, state and progress, document switch, thumbnails, content and text preview, task status route `GET /v1/task/status/{task_id}`, counters; `test_parse_flow`, `test_document_detail_flow`, `test_ingestion_api` |
 | Knowledge base | KB-14..16, 19 | SATISFIED | ingestion summary, logs, log detail, embedding check routes (`conf/routes.yaml`, `implemented: true`); `test_ingestion_api`; totals set to truth by `settle_totals` (`test_totals_service`) |
-| UI | UI-13, 15..17, 19 | SATISFIED, box accuracy and Chinese copy open | vitest 1703 passed; real Chrome journeys; human items 1 and 2 |
+| UI | UI-13, 15..17, 19 | SATISFIED | vitest 1703 passed, real Chrome journeys, screenshot alignment verified and Chinese copy accepted |
 | UI, partial | UI-14 | PARTIAL by D-27 | table above |
-| Deploy, tests | DEPLOY-17, TEST-11, E2E-05, E2E-06 | SATISFIED in their own tiers; final repeat deferred | executor service in compose; DB and pipeline tests; E2E tests above pass without mocking own services (the loopback provider is the third party's end of the embedding wire; the real provider is used in `live_model`). The three-run clean-room repeat stays open (B-36) |
+| Deploy, tests | DEPLOY-17, TEST-11, E2E-05, E2E-06 | SATISFIED | executor service in Compose, DB and pipeline tests, and three clean-room passes with the real OpenRouter live tier |
 
 ## Anti-patterns
 
 No `TBD`, `FIXME` or `XXX` in `api`, `rag`, `common`, `web/src`, `internal`, `cmd`, `conf`, `docker`, `scripts` or `test` other than the CI scanner's own pattern and its tests. The placeholder and no-sleep gates pass. No `NotImplementedError` placeholder in `rag` or `api` (two uses are exception handlers for the standard library). No skipped or xfailed Phase 4 test in `test/testcases` or `test/integration`.
 
-## Findings against the record (WARNING, none breaks a criterion)
+## October findings
 
 | Item | Detail |
 |---|---|
@@ -129,24 +110,15 @@ No `TBD`, `FIXME` or `XXX` in `api`, `rag`, `common`, `web/src`, `internal`, `cm
 | Phase 6 requirement line | See the hand-off section. |
 | Research assumption A2 | pdfium thread safety is unverified; a process-wide `PDFIUM_LOCK` is applied regardless. A4 (embedding cost per gate run) was never priced. |
 
-## Deferred items (user decision, not a hidden pass)
+## Phase 6 handoffs
 
-1. **Three clean-room runs (B-36).** Deferred by the user on 2026-10-19. Six attempts so far: refusal by a stray container (resolved with the user's approval), three attempts that found two out-of-date tests and one real bug (roll-up finished a document and closed its log row in two commits, fixed in `2925739` with a regression test), one out-of-date e2e, and one run that passed unit (2055), integration (643), e2e (662) and e2e-serial (13) and failed only at live-model because OpenRouter was unreachable (live tier passed 17/17 minutes later); the last was stopped at the user's request. `clean-room: 3 run(s) passed` does not appear in the log. The `memory` step of the gate (`scripts/record_memory.py --record`) has not run either. I did not run `clean_room.sh`.
-2. **Phase 6 remainders of CHUNK-17, PARSE-09, PARSE-11, UI-14** as listed above.
-
-## Open items not verified
-
-- **NOT:** the clean-room gate, its `memory` step, and repeatability of the live tier (OpenRouter reachability).
-- **NOT:** the `live_model` tier, Go tiers and vitest live tier were not re-run by me; they rest on the gate record and the 04-33 summary.
-- **NOT:** by-eye alignment of boxes, Chinese copy, visual and accessibility quality of the new pages in light and dark theme.
-- Host overrides still needed on this machine: `PREFLIGHT_ALLOW_LOW_MAP_COUNT=1` (`vm.max_map_count` 65530) and `LIVE_BASE_URL=http://127.0.0.1:8088`.
-- Known flaky item to watch in the gate: `models.live.test.ts` once failed right after heavy provider use and passed alone and on rerun.
+The remaining work for CHUNK-17, PARSE-09, PARSE-11 and UI-14 appears in the Phase 6 roadmap entry.
 
 ## Gaps summary
 
-No gaps. All five success criteria were exercised by tests I ran against the live stack, including the crash, poison, cancel, re-parse and scaling journeys on the real executor container, and the code paths behind them were read. Status is `human_needed` because the user deferred the three-run exit gate and four items need a person (box alignment, Chinese copy, the PDF page cap, the coarse-box decision).
+The initial verification exercised all five success criteria against the live stack. Three fresh runs completed the Phase 4 exit gate.
 
 ---
 
-_Verified: 2026-10-19_
-_Verifier: Claude (gsd-verifier)_
+_Initial verifier: Claude (gsd-verifier), 2026-10-19_
+_Clean-room verification: Codex, 2026-12-12_

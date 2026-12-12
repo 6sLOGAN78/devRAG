@@ -262,26 +262,25 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 - Needed from user: `sudo sysctl -w vm.max_map_count=262144` (B-02) and, if wanted, a default web port that matches `.env`.
 - Workaround in repo: the three overrides above, passed on the command line; no file was changed to hide a failure.
 
-## B-34 PDF page cap of 20,000 has not been reviewed (R-168, R-189)
-- Status: open
+## B-34 PDF page cap of 20,000 (R-168, R-189)
+- Status: resolved. The user accepted 20,000 pages on December 11, 2026.
 - Affects: PARSE-02, PARSE-03 (limit on very long PDFs)
 - Evidence: `ParseLimits.max_pages` defaults to 20,000. No document in `docs/` gives a number; an agent chose it in plan 04-08. A file above it fails with `FileTooLarge`.
-- Needed from user: confirm 20,000 or name another cap.
 - Workaround in repo: the limit is a `ParseLimits` field, so a change is one value.
 
-## B-35 Manual-only Phase 4 checks and unverified research assumptions
-- Status: open
-- Affects: UI-16, UI-13 to UI-19 (Chinese copy), research assumptions A2 and A4
-- Evidence: (1) Box alignment on the page image is asserted by tests only as "inside the image" (real Chrome, pages 1 and 13); whether the box sits on the right text needs an eye (see `04-HUMAN-UAT.md`). (2) Every Phase 4 locale area under `web/src/locales/areas/zh/` is draft Chinese nobody reviewed; it joins B-18. (3) PDF chunks cut from one text block share that block's box (R-190), so highlights are coarser than the chunk. (4) Research assumptions: A1 (nested positions in Elasticsearch) was measured in plan 04-04 and holds; A5 (executor memory) was measured in plan 04-35 (R-188); A2 (pdfium thread safety) is not verified, the process lock is applied regardless; A4 (embedding cost per gate run) was never priced.
-- Needed from user: a human look at the two screenshots, a Chinese reader, and a decision on whether finer PDF chunk boxes are wanted.
-- Workaround in repo: none needed; nothing is hidden behind a skip.
+## B-35 Manual Phase 4 UI checks and research assumptions
+- Status: resolved for manual UI acceptance on December 11, 2026. The clean-room gate remains tracked under B-36.
+- Evidence: Chrome screenshots confirmed that highlights cover the selected text on pages 1 and 13. The user accepted the Chinese copy and shared text-block boxes (R-190). Research assumptions A1 (Elasticsearch nested positions) and A5 (executor memory) were measured. The pdfium process lock covers unverified thread safety (A2). The embedding cost per gate run (A4) remains unmeasured.
 
-## B-36 Phase 4 exit gate (three clean-room runs) deferred by the user
-- Status: open (deferred 2026-10-19 at the user's request)
+## B-36 Phase 4 exit gate (three clean-room runs)
+- Status: resolved on December 12, 2026. Three fresh runs passed.
 - Affects: plan 04-35 task 3; final proof for TEST-11, E2E-05, E2E-06
 - Evidence: the original refusal (stray `devrag-stack-mailpit-1` from the `devRag_@` checkout) is resolved; the container was removed with the user's approval. Five further attempts each stopped in run 1. Three found out-of-date tests or one real roll-up bug, all fixed (`d65664e`, `2925739`, `4d651f6`). The fifth passed unit, integration, e2e and e2e-serial and failed only because OpenRouter was unreachable. Every tier has passed on its own against the stack. Full record: `phases/04-ingestion-pipeline/04-DEFERRED-CLEAN-ROOM.md` and `04-35-GATE-LOG.md`.
-- Needed from user: run `PREFLIGHT_ALLOW_LOW_MAP_COUNT=1 LIVE_BASE_URL=http://127.0.0.1:8088 scripts/clean_room.sh --runs 3` (or ask Claude to) when convenient, then approve `04-VALIDATION.md`.
-- Workaround in repo: none; the guard was not bypassed and nothing is skipped.
+- The user approved a total OpenRouter ceiling of $1 for the three Phase 4 clean-room runs. The current broad live-model selection includes later phases. The Phase 4 verification needs the historical live selection and a shared budget across all three runs. The final validation approval follows three consecutive passes.
+- December 11, 2026: the user authorized deletion of the `devrag-stack` volumes without a backup as part of the Phase 4 clean-room runs. The project ownership check passed. The volumes hold MySQL, Elasticsearch, MinIO, Valkey and the local TEI model cache.
+- December 12, 2026: the retry passed 2,853 unit tests and 1,012 local integration tests, then stopped with 16 ordinary E2E failures. The updated E2E checks passed in a focused run (211 passed). The only live requests so far were the three preflight calls, with $0.0254 reserved against the $1 ceiling.
+- December 12 follow-up: another fresh run passed all 2,853 unit checks with eight skips. It stopped after one roll-up integration fixture failure (1,011 passed). The fix holds the daemon lease during manually timed assertions, and all 23 roll-up tests passed on rerun. The paid tier remained untouched.
+- The user confirmed the original 3,891 MiB cap applies to Phase 4 services, with TEI and DeepDoc checked against their existing limits. All three memory checks passed under that scope. The final reservation total was $0.7782 against the user's $1 ceiling. [Gate log](phases/04-ingestion-pipeline/04-35-GATE-LOG.md)
 
 ## B-37 Approved BGE CPU reranker misses the plan 05-15 latency budget
 - Status: resolved (2026-10-27; full 12-row BGE matrix selects cap 16 under the approved ten-second ceiling)

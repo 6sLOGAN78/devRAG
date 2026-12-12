@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Reconciliation, Guardrails and Dual-Stack Foundation** - Decision register and CI guardrails committed; infrastructure, shared schema and both API servers healthy behind Nginx (completed 2026-10-06)
 - [x] **Phase 2: Identity, Tenancy and Authorization** - Users register and log in through Go, the same token works on Python, tenants are isolated and roles enforced (28 of 28 plans done 2026-10-08; awaiting phase verification; TEN-01, TEN-05, UI-42 partial, see BLOCKERS B-18, B-22) (completed 2026-10-08)
 - [x] **Phase 3: Models, Knowledge Bases and Upload** - Tenants configure a real model provider, create datasets backed by a real index, and upload documents to object storage (completed 2026-10-10)
-- [x] **Phase 4: Ingestion Pipeline** - Uploaded documents are parsed, chunked, embedded and indexed by a reliable background worker with live progress (completed 2026-10-19; verification human_needed: clean-room gate deferred, see 04-DEFERRED-CLEAN-ROOM.md)
+- [x] **Phase 4: Ingestion Pipeline** - Uploaded documents are parsed, chunked, embedded and indexed by a reliable background worker with live progress (implemented 2026-10-19, verified 2026-12-12)
 - [ ] **Phase 5: Retrieval and Cited Chat (Core Value Gate)** - A question about an uploaded document yields a streamed, cited answer in the UI with no mocked stage
 - [ ] **Phase 6: Deep Parsing and Chunking Breadth** - Layout analysis, OCR, table recognition, every documented file type and chunker, LLM enrichment and RAPTOR
 - [ ] **Phase 7: Agents and Workflows** - Users build, run and debug agent workflows on a canvas, with tools, sandboxed code and webhook triggers
@@ -426,7 +426,7 @@ Plans:
 
 **Wave 21** *(blocked on Wave 20 completion)*
 
-- [x] 04-35-PLAN.md — Traceability, memory measurement, records, phase exit gate (clean_room x3 DEFERRED by the user, B-36, 04-DEFERRED-CLEAN-ROOM.md)
+- [x] 04-35-PLAN.md — Traceability, memory measurement, records and three passing clean-room runs
 
 **UI hint**: yes
 
@@ -751,7 +751,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | 1. Reconciliation, Guardrails and Dual-Stack Foundation | 24/24 | Complete | 2026-10-07 |
 | 2. Identity, Tenancy and Authorization | 28/28 | Awaiting verification | - |
 | 3. Models, Knowledge Bases and Upload | 31/31 | Complete | 2026-10-10 |
-| 4. Ingestion Pipeline | 35/35 | Human verification pending (B-36 deferred) | 2026-10-19 |
+| 4. Ingestion Pipeline | 35/35 | Complete with three clean-room passes | 2026-12-12 |
 | 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Automated gate passed; human review pending | 2026-10-27 |
 | 6. Deep Parsing and Chunking Breadth | 22/30 | Executing; controlled tags and metadata passed | - |
 | 7. Agents and Workflows | 0/TBD | Not started | - |
