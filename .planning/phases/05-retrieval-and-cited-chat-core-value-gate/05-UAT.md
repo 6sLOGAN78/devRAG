@@ -1,19 +1,15 @@
 ---
-status: partial
+status: complete
 phase: 05-retrieval-and-cited-chat-core-value-gate
 source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-05-SUMMARY.md, 05-06-SUMMARY.md, 05-07-SUMMARY.md, 05-08-SUMMARY.md, 05-09-SUMMARY.md, 05-10-SUMMARY.md, 05-11-SUMMARY.md, 05-12-SUMMARY.md, 05-13-SUMMARY.md, 05-14-SUMMARY.md, 05-15-SUMMARY.md, 05-16-SUMMARY.md, 05-17-SUMMARY.md, 05-18-SUMMARY.md, 05-19-SUMMARY.md, 05-20-SUMMARY.md, 05-21-SUMMARY.md, 05-22-SUMMARY.md, 05-23-SUMMARY.md, 05-24-SUMMARY.md, 05-25-SUMMARY.md, 05-26-SUMMARY.md, 05-27-SUMMARY.md, 05-28-SUMMARY.md]
 started: 2026-10-27T16:12:37.687069+00:00
-updated: 2026-10-27T17:14:33.457856+00:00
+updated: 2026-12-10T18:45:58Z
 scope: remaining_human_verification
 ---
 
 ## Current Test
 
-number: 6
-name: Core-value and validation acceptance
-expected: |
-  Final Phase 5 sign-off remains pending with the recorded validation exceptions. B-36 remains separately deferred. User explicitly requested Phase 6 execution after delegated checks.
-awaiting: final user acceptance, deferred while executing explicitly requested Phase 6
+All six checks are complete. The user accepted Phase 5 on December 11, 2026 (Asia/Kolkata).
 
 ## Tests
 
@@ -49,15 +45,17 @@ verified_by: assistant_delegated_review
 evidence: Current running BGE ONNX hash matches 15b9a8c3da82eddf263df571281166e00e9308fe19d077084b642ebfcaf06d2b; TEI healthy, memory limit 3221225472 bytes, CPU quota 4 and affinity 0,2,4,6; cache 3.446 GB. Retained timing cap 16 and 60 samples unchanged. Official model card identifies English and Chinese (https://huggingface.co/BAAI/bge-reranker-base). Fit is established for that documented language scope only; no claim for other intended languages.
 
 ### 6. Core-value and validation acceptance
-expected: After the preceding checks, confirm that the real document-to-answer experience meets your needs and that you accept the explicitly recorded validation exceptions: one human-only task and full-suite feedback exceeding 120 seconds. Phase 4 B-36 remains separately deferred; this acceptance does not close it or approve Phase 6 acquisitions.
-result: [pending]
+expected: After the preceding checks, confirm that the real document-to-answer experience meets your needs and that you accept the two validation exceptions recorded here, one human-only task and full-suite feedback exceeding 120 seconds.
+result: pass
+verified_by: user
+response: "Accept Phase 5"
 
 ## Summary
 
 total: 6
-passed: 5
+passed: 6
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
@@ -65,7 +63,7 @@ blocked: 0
 
 None reported.
 
-## Session Scope and Order
+## October session scope and order
 
 This session resumes the outstanding checks in 05-HUMAN-UAT.md, derived from all 28 execution summaries. It does not repeat or convert the passed automated gate into human approval. User-flow review (tests 1–3) precedes wording and technical fit (tests 4–5), with goal-backward and validation acceptance last (test 6). A failed user-flow check halts advancement until diagnosed and resolved. No automated UI result or paid inference was added by this session.
 
@@ -79,4 +77,4 @@ Delegated review: user requested "you can use the image yourself". Test 1 passed
 
 User delegated browser/screen inspection after confirming test 3 and requested Phase 6 execution afterward. Remaining checks may be inspected by the assistant; neither final subjective acceptance nor the separate Phase 6 package/model admission checkpoint is inferred from this delegation.
 
-Delegated browser review completed using the project CDP harness and installed Chrome after non-destructively starting this checkout's stopped MySQL/ES/Redis/MinIO containers. All eight running devrag services became healthy; volumes retained. Five translated screens were inspected, including a scripted refusal at the local provider boundary. Exact test fixtures were cleaned through AccountRegistry. No paid suite was replayed. The current runtime BGE hash/resource checks pass. Final user sign-off (test 6) is still pending; the explicit request to execute Phase 6 is retained independently.
+The October delegated browser review used the project CDP harness and installed Chrome. Eight services were healthy, and the running BGE artifact matched the approved identity and footprint at that time. Five translated screens were inspected, including a local provider refusal. The user accepted the retained evidence and validation exceptions on December 11. The approved BGE reranker was restored and rechecked on December 11. The Phase 4 gate passed on December 12. [Phase 4 gate log](../04-ingestion-pipeline/04-35-GATE-LOG.md)

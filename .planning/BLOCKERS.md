@@ -325,7 +325,8 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 - Status: open
 - Affects: Phase 5 rerank evidence reruns, Phase 6 plans 06-16 (local ASR), 06-26 (Docling/MinerU) and the 06-30 final gate; any live check that needs a saved provider key
 - Evidence: on 2026-11-18 `docker system df` showed 0 images, containers, volumes and build cache; `/var/lib/docker` was recreated 2026-11-17 21:28 after the stack containers had been restart-looping (~60 restarts). The user confirmed the data is gone. With the user's approval, core (`make up`) and DeepDoc (`make deepdoc-up`, approved revisions only) were rebuilt on 2026-11-18; the stack is healthy. Not restored: the approved BGE reranker cache, the MinerU 4.1.6 environment, the Docling image, the local ASR model, and all MySQL contents (accounts, datasets, sealed provider keys).
-- Needed from user: re-enter the OpenRouter key in the app when a live check needs it; approve restoring BGE/ASR/MinerU/Docling when a later plan or the 06-30 gate needs them (disk was 14 GB free after the rebuild).
+- December 11 refresh: the core stack, DeepDoc and local TEI were rebuilt. The DeepDoc and ASR snapshots passed their hash checks and DeepDoc reports ASR available. The approved BGE reranker snapshot was restored and verified against the recorded SHA-256. Eight local reranker integration tests and the stack-level reranking test passed. The ASR inference gate still requires budget approval.
+- Needed from user: re-enter the OpenRouter key when a live check needs it and approve restoring the remaining optional runtimes when required by the Phase 6 exit gate.
 - Workaround in repo: none; affected checks fail rather than skip. Previously recorded evidence files are unchanged.
 
 ## B-42 Four integration tests are out of date and one is flaky (found 2026-11-19)

@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Identity, Tenancy and Authorization** - Users register and log in through Go, the same token works on Python, tenants are isolated and roles enforced (28 of 28 plans done 2026-10-08; awaiting phase verification; TEN-01, TEN-05, UI-42 partial, see BLOCKERS B-18, B-22) (completed 2026-10-08)
 - [x] **Phase 3: Models, Knowledge Bases and Upload** - Tenants configure a real model provider, create datasets backed by a real index, and upload documents to object storage (completed 2026-10-10)
 - [x] **Phase 4: Ingestion Pipeline** - Uploaded documents are parsed, chunked, embedded and indexed by a reliable background worker with live progress (implemented 2026-10-19, verified 2026-12-12)
-- [ ] **Phase 5: Retrieval and Cited Chat (Core Value Gate)** - A question about an uploaded document yields a streamed, cited answer in the UI with no mocked stage
+- [x] **Phase 5: Retrieval and Cited Chat (Core Value Gate)** - A question about an uploaded document yields a streamed, cited answer in the UI with no mocked stage
 - [ ] **Phase 6: Deep Parsing and Chunking Breadth** - Layout analysis, OCR, table recognition, every documented file type and chunker, LLM enrichment and RAPTOR
 - [ ] **Phase 7: Agents and Workflows** - Users build, run and debug agent workflows on a canvas, with tools, sandboxed code and webhook triggers
 - [ ] **Phase 8: Go Surface, CLI, Integrations, Billing and Production Deployment** - CLI, admin, search bots, MCP server, channels, connectors, metered billing, Infinity engine and the production image
@@ -448,7 +448,7 @@ Scope notes: thin by design: one engine, one embedding provider, one chunker, te
 
 **Plans**: 28 plans (execution is plan order; each plan is its own wave)
 
-**Execution status (2026-10-27):** 28/28 execution summaries complete. Automated Phase 5 gate PASS: unit 2411 (six existing skips), web unit 2136, integration 905, ordinary E2E 869, serial 13, remaining Phase 3/4 live 17, retained Phase 5 paid API/browser 14, ingress 61, Go tiers and CI 7/7. Full BGE timing selects cap 16 / dev memory 3 GiB. B-37/B-39/B-40 resolved. Human UAT and final validation approval remain pending; blanket automated-validation flags are withheld for the explicit human checkpoint. B-36 stays deferred. No requirement checkboxes changed. Phase 6 planning was subsequently authorized; its native implementation/acquisition is gated by06-01, while this Phase5 human review remains pending.
+**Execution status (2026-12-11)** — All 28 execution summaries are complete. The October automated gate passed with 2,411 Python unit checks and six skips, 2,136 web unit checks, 905 integration checks, 869 ordinary E2E checks, 13 serial E2E checks, 17 Phase 3/4 live checks, 14 paid Phase 5 API/browser checks, 61 ingress checks, the Go tiers and all seven CI checks. BGE timing selected cap 16 and 3 GiB dev memory. The user accepted Phase 5 and its validation exceptions on December 11, when the approved local reranker was restored and verified.
 Plans:
 
 **Wave 1**
@@ -752,7 +752,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | 2. Identity, Tenancy and Authorization | 28/28 | Awaiting verification | - |
 | 3. Models, Knowledge Bases and Upload | 31/31 | Complete | 2026-10-10 |
 | 4. Ingestion Pipeline | 35/35 | Complete with three clean-room passes | 2026-12-12 |
-| 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Automated gate passed; human review pending | 2026-10-27 |
+| 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Passed with accepted validation exceptions | 2026-12-11 |
 | 6. Deep Parsing and Chunking Breadth | 22/30 | Executing; controlled tags and metadata passed | - |
 | 7. Agents and Workflows | 0/TBD | Not started | - |
 | 8. Go Surface, CLI, Integrations, Billing and Production Deployment | 0/TBD | Not started | - |

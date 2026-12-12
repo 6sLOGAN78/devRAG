@@ -1,9 +1,10 @@
 ---
 phase: 05-retrieval-and-cited-chat-core-value-gate
 verified: 2026-10-27
-status: human_needed
+status: passed
 score: 5/5 automated success criteria supported
-human_verification: partial_delegated_review_remaining_pending
+human_verification: accepted_with_validation_exceptions
+accepted: 2026-12-11
 ---
 
 # Phase 5 verification
@@ -20,4 +21,6 @@ The automated gate supports all five roadmap success criteria. The complete evid
 
 Final backend tiers pass: unit 2411 with six existing skips, integration 905, ordinary E2E 869, serial E2E 13 and remaining live-model 17. Retained Phase 5 paid checks are 14/14; frontend unit 2136, ingress 61 and build pass. Go tiers, CI 7/7, security/async lint, Compose and records/traceability pass. All 28 plan summaries exist. No open high-severity finding remains in the reviewed scope.
 
-Human review results are recorded in [05-UAT.md](05-UAT.md) and [05-HUMAN-UAT.md](05-HUMAN-UAT.md): screenshot alignment, five Chinese UI states and active reranker identity/footprint passed by delegated assistant inspection; both real-document answer checks passed by explicit user confirmation. Reranker language coverage is limited to English/Chinese per its [official model card](https://huggingface.co/BAAI/bge-reranker-base). Final user acceptance of the validation exceptions remains pending (UAT test 6), and Phase 4 B-36 remains separately deferred. The every-task-automated and feedback-latency exceptions remain explicit; blanket compliance flags are not asserted. R-230 and ROADMAP preserve ten Partial requirement hand-offs. No requirement checkbox changed. The user independently requested Phase 6 execution and explicitly approved its exact package/model/live-limit packet; neither action closes the remaining Phase 5 or Phase 4 items.
+The user accepted Phase 5 on December 11, 2026, including the manual-only check and full-suite feedback exceeding 120 seconds. The October review covered the citation highlight, five Chinese UI states and running reranker identity and footprint. The user confirmed both real-document answers. The documented reranker language coverage is English and Chinese. [UAT record](05-UAT.md) · [Delegated review](05-HUMAN-UAT.md) · [Reranker model card](https://huggingface.co/BAAI/bge-reranker-base)
+
+The Phase 4 gate passed on December 12. The approved BGE reranker was restored and rechecked on December 11. B-41 tracks the remaining Phase 6 prerequisites. R-230 and the roadmap record the ten partial requirement handoffs. [Phase 4 gate log](../04-ingestion-pipeline/04-35-GATE-LOG.md)

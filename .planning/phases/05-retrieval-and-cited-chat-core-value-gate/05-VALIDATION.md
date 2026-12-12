@@ -1,7 +1,7 @@
 ---
 phase: 5
 slug: retrieval-and-cited-chat-core-value-gate
-status: automated_complete_human_pending
+status: approved_with_exceptions
 nyquist_compliant: false
 wave_0_complete: false
 created: 2026-10-19
@@ -180,4 +180,4 @@ At most **15 chat turns** reach the model per gate run (planned: 9), plus 13 pla
 - [ ] Feedback latency < 120 s for every full tier: not claimed. Final unit is 104.50 s and focused regressions are under 120 s; full integration, E2E, ingress and timing intentionally exceed this bound. Stack rebuilds are excluded by the original contract.
 - [ ] `nyquist_compliant: true`: withheld under the literal every-task-automated condition above; all automated runtime gates pass.
 
-**Approval:** pending
+**Approval:** On December 11, 2026, the user accepted the Phase 5 experience, the manual-only check and full-suite feedback exceeding 120 seconds. [UAT check 6](05-UAT.md)
