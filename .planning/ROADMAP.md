@@ -700,10 +700,37 @@ Moved from Phase 4 (D-27): traditional-to-simplified conversion and a dictionary
   4. A Code node runs LLM- or user-written Python in the sandbox and returns its output, while code that tries to reach the network, exceed the memory cap or outlive the timeout is stopped; the sandbox security tests pass against the running `sandbox` profile
   5. A webhook call triggers a run against an immutable snapshot of the canvas, and the run's trace, per-node timings, inputs and outputs are persisted and viewable afterwards in the run log, version list and session history
 
-**Plans**: TBD
+**Plans**: 24 across 17 waves
 **UI hint**: yes
 
-Scope notes: the DSL schema with golden fixtures and a headless `Graph` engine come before any canvas UI. Nodes land in tiers (Begin/LLM/Retrieval/Message, then Switch/Categorize/variables, then Loop/Iteration, then tools/Invoke/AgentWithTools, then sandboxed Code, then Fillup/Browser/generators). The Code node is never a host `exec`: if the sandbox cannot be completed it is a recorded blocker. AGT-39 and FLOW-37 are satisfied by the Python engine; the Go Eino mirror is v2. External tools that need third-party keys are verified where a key exists and listed in `BLOCKERS.md` otherwise. Docs to read first: `13-agents`, `14-workflows`, `20-security` sandbox files, `21-end-to-end-flows/agent-execution.md`, `workflow-execution.md`.
+Plans:
+
+- [ ] 07-01-PLAN.md — Confirm the Phase 7 execution baseline
+- [ ] 07-02-PLAN.md — Validate and round-trip agent DSL
+- [ ] 07-03-PLAN.md — Run a headless graph with typed inputs
+- [ ] 07-04-PLAN.md — Create, edit and list tenant-scoped agents
+- [ ] 07-05-PLAN.md — Stream the four-node cited-answer workflow
+- [ ] 07-06-PLAN.md — Build the agent list and four-node canvas
+- [ ] 07-07-PLAN.md — Run conditional branches and configure their forms
+- [ ] 07-08-PLAN.md — Transform list, JSON and text data
+- [ ] 07-09-PLAN.md — Execute bounded loops and iteration
+- [ ] 07-10-PLAN.md — Run parallel paths and persist checkpoints
+- [ ] 07-11-PLAN.md — Pause for input, resume and cancel safely
+- [ ] 07-12-PLAN.md — Use templates, prompts and tags
+- [ ] 07-13-PLAN.md — Read run traces and debug a single component
+- [ ] 07-14-PLAN.md — Bind structured tools and run bounded agents
+- [ ] 07-15-PLAN.md — Discover and call approved MCP and plugin tools
+- [ ] 07-16-PLAN.md — Add web and academic retrieval tools
+- [ ] 07-17-PLAN.md — Add translation, weather, market data and scoped SQL
+- [ ] 07-18-PLAN.md — Invoke approved HTTP APIs and read pages
+- [ ] 07-19-PLAN.md — Generate artifact outputs and transform model content
+- [ ] 07-20-PLAN.md — Run the sandbox manager profile and isolation tests
+- [ ] 07-21-PLAN.md — Bind Code node and tool to the sandbox
+- [ ] 07-22-PLAN.md — Finish node editing and public release sharing
+- [ ] 07-23-PLAN.md — Trigger an immutable workflow via a signed webhook
+- [ ] 07-24-PLAN.md — Verify the real-stack agent and webhook journeys
+
+Scope notes: the DSL schema with golden fixtures and a headless `Graph` engine come before any canvas UI. Plans 07-01 to 07-06 establish a cited workflow on the canvas. Later plans add branching, iteration, pause and resume, agents and tools, sandboxed Code, external nodes, shared releases, and immutable webhook runs. The Code node executes only through the sandbox profile. AGT-39 and FLOW-37 use the Python engine in v1. The Go Eino mirror belongs to v2. For third-party tools, retain real verification where credentials are available and track missing prerequisites in `BLOCKERS.md`. See [Phase 7 validation](phases/07-agents-and-workflows/07-VALIDATION.md).
 
 ### Phase 8: Go Surface, CLI, Integrations, Billing and Production Deployment
 
@@ -754,5 +781,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | 4. Ingestion Pipeline | 35/35 | Complete with three clean-room passes | 2026-12-12 |
 | 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Passed with accepted validation exceptions | 2026-12-11 |
 | 6. Deep Parsing and Chunking Breadth | 22/30 | Executing; controlled tags and metadata passed | - |
-| 7. Agents and Workflows | 0/TBD | Not started | - |
+| 7. Agents and Workflows | 0/24 | Planned | - |
 | 8. Go Surface, CLI, Integrations, Billing and Production Deployment | 0/TBD | Not started | - |
