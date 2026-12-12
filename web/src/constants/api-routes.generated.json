@@ -13,6 +13,14 @@
       "port": 9380
     },
     {
+      "owner": "python",
+      "match": "exact",
+      "path": "/api/v1/agents/chat/completions",
+      "auth": "api",
+      "publicUntilPhase": null,
+      "port": 9380
+    },
+    {
       "owner": "go",
       "match": "exact",
       "path": "/api/v1/auth/logout",

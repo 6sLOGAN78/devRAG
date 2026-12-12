@@ -705,11 +705,11 @@ Moved from Phase 4 (D-27): traditional-to-simplified conversion and a dictionary
 
 Plans:
 
-- [ ] 07-01-PLAN.md — Confirm the Phase 7 execution baseline
-- [ ] 07-02-PLAN.md — Validate and round-trip agent DSL
-- [ ] 07-03-PLAN.md — Run a headless graph with typed inputs
-- [ ] 07-04-PLAN.md — Create, edit and list tenant-scoped agents
-- [ ] 07-05-PLAN.md — Stream the four-node cited-answer workflow
+- [x] 07-01-PLAN.md — Confirm the Phase 7 execution baseline
+- [x] 07-02-PLAN.md — Validate and round-trip agent DSL
+- [x] 07-03-PLAN.md — Run a headless graph with typed inputs
+- [x] 07-04-PLAN.md — Create, edit and list tenant-scoped agents
+- [x] 07-05-PLAN.md — Stream the four-node cited-answer workflow
 - [ ] 07-06-PLAN.md — Build the agent list and four-node canvas
 - [ ] 07-07-PLAN.md — Run conditional branches and configure their forms
 - [ ] 07-08-PLAN.md — Transform list, JSON and text data
@@ -781,5 +781,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | 4. Ingestion Pipeline | 35/35 | Complete with three clean-room passes | 2026-12-12 |
 | 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Passed with accepted validation exceptions | 2026-12-11 |
 | 6. Deep Parsing and Chunking Breadth | 22/30 | Executing; controlled tags and metadata passed | - |
-| 7. Agents and Workflows | 0/24 | Planned | - |
+| 7. Agents and Workflows | 5/24 | In progress | - |
 | 8. Go Surface, CLI, Integrations, Billing and Production Deployment | 0/TBD | Not started | - |

@@ -16,6 +16,7 @@ class RoutePolicy(NamedTuple):
 
 _EXACT: dict[str, tuple[str, str]] = {
     '/api/v1/agents': ('python', 'api'),
+    '/api/v1/agents/chat/completions': ('python', 'api'),
     '/api/v1/auth/logout': ('go', 'jwt'),
     '/api/v1/chat/completions': ('python', 'api'),
     '/api/v1/chats': ('python', 'api'),
@@ -59,6 +60,7 @@ _PREFIX: tuple[tuple[str, str, str], ...] = (
 _ROWS: tuple[tuple[str, tuple[str, ...], str, str, str, tuple[str, ...]], ...] = (
     ('GET', ('api', 'v1', 'agents'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('POST', ('api', 'v1', 'agents'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
+    ('POST', ('api', 'v1', 'agents', 'chat', 'completions'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('DELETE', ('api', 'v1', 'agents', '{agent_id}'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('GET', ('api', 'v1', 'agents', '{agent_id}'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('PUT', ('api', 'v1', 'agents', '{agent_id}'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),

@@ -86,6 +86,7 @@ routes:
   - {owner: python, match: prefix, path: /api/v1/chats/, auth: api, body_limit: 1m}
   - {owner: python, match: exact, path: /api/v1/chat/completions, auth: api, body_limit: 1m}
 
+  - {owner: python, match: exact, path: /api/v1/agents/chat/completions, auth: api, body_limit: 64k, streaming: true}
   - {owner: python, match: exact, path: /api/v1/agents, auth: api, body_limit: 2m}
   - {owner: python, match: prefix, path: /api/v1/agents/, auth: api, body_limit: 2m}
 
@@ -97,6 +98,7 @@ routes:
 # scope: tenant = the resource belongs to a tenant, non-members get 404 (R-93).
 endpoints:
   # --- Phase 7 agents and sessions ---
+  - {method: POST, path: "/api/v1/agents/chat/completions", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
   - {method: POST, path: "/api/v1/agents", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
   - {method: GET, path: "/api/v1/agents", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
   - {method: GET, path: "/api/v1/agents/{agent_id}", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}

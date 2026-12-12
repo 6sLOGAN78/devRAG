@@ -18,10 +18,10 @@ from typing import Any
 
 import httpx
 
+from test.conftest import stack_env
 from test.helpers.db import root_connection
 
 TEST_PASSWORD = "test-only-pass-0001"
-_DB_NAME = "rag_flow"
 _STORAGE_BUCKET = "ragflow"
 
 
@@ -111,8 +111,8 @@ def delete_accounts(accounts: list[Account]) -> None:
         return
     conn = root_connection()
     try:
+        conn.select_db(stack_env().get("MYSQL_DBNAME", "rag_flow"))
         with conn.cursor() as cur:
-            cur.execute(f"USE `{_DB_NAME}`")
             for acc in accounts:
                 cur.execute("DELETE FROM `api_token` WHERE `tenant_id` = %s", (acc.tenant_id,))
                 # Model structure rows are reached through the tenant's provider ids (plan 03-09).
@@ -124,6 +124,7 @@ def delete_accounts(accounts: list[Account]) -> None:
                 cur.execute("DELETE FROM `tenant_llm` WHERE `tenant_id` = %s", (acc.tenant_id,))
                 _delete_dataset_rows(cur, acc.tenant_id)
                 _delete_chat_rows(cur, acc.tenant_id)
+                _delete_agent_rows(cur, acc.tenant_id)
                 cur.execute("DELETE FROM `user_tenant` WHERE `user_id` = %s", (acc.user_id,))
                 cur.execute("DELETE FROM `tenant` WHERE `id` = %s", (acc.tenant_id,))
                 cur.execute("DELETE FROM `user` WHERE `id` = %s", (acc.user_id,))
@@ -158,6 +159,20 @@ def _delete_chat_rows(cur: Any, tenant_id: str) -> None:
     cur.execute("DELETE FROM `dialog` WHERE `tenant_id` = %s", (tenant_id,))
 
 
+def _delete_agent_rows(cur: Any, tenant_id: str) -> None:
+    """Remove the records belonging to test canvases in the recorded tenant."""
+    cur.execute(
+        "DELETE FROM `api_4_conversation` WHERE `source` = 'agent' AND "
+        "`dialog_id` IN (SELECT `id` FROM `user_canvas` WHERE `tenant_id` = %s)",
+        (tenant_id,),
+    )
+    cur.execute(
+        "DELETE FROM `user_canvas_version` WHERE `user_canvas_id` IN (SELECT `id` FROM `user_canvas` WHERE `tenant_id` = %s)",
+        (tenant_id,),
+    )
+    cur.execute("DELETE FROM `user_canvas` WHERE `tenant_id` = %s", (tenant_id,))
+
+
 def delete_tenant_artifacts(tenant_id: str) -> None:
     """Remove one recorded tenant's Elasticsearch index (exact name) and MinIO objects (exact ``{tenant_id}/`` prefix).
 
@@ -185,8 +200,6 @@ def _delete_index(index: str) -> None:
 def _delete_objects(prefix: str) -> None:
     from minio import Minio
     from minio.error import S3Error
-
-    from test.conftest import stack_env
 
     env = stack_env()
     password = env.get("MINIO_PASSWORD")

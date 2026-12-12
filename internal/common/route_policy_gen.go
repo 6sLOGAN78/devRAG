@@ -23,6 +23,7 @@ type policyRow struct {
 
 var policyExact = []policyFamily{
 	{"/api/v1/agents", "python", "api"},
+	{"/api/v1/agents/chat/completions", "python", "api"},
 	{"/api/v1/auth/logout", "go", "jwt"},
 	{"/api/v1/chat/completions", "python", "api"},
 	{"/api/v1/chats", "python", "api"},
@@ -66,6 +67,7 @@ var policyPrefix = []policyFamily{
 var policyRows = []policyRow{
 	{"GET", "python", "api", "tenant", []string{"api", "v1", "agents"}, []string{"owner", "admin", "normal"}},
 	{"POST", "python", "api", "tenant", []string{"api", "v1", "agents"}, []string{"owner", "admin", "normal"}},
+	{"POST", "python", "api", "tenant", []string{"api", "v1", "agents", "chat", "completions"}, []string{"owner", "admin", "normal"}},
 	{"DELETE", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},
 	{"GET", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},
 	{"PUT", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},

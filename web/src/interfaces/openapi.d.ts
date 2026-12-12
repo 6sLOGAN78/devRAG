@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/chat/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_complete_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -903,6 +919,21 @@ export interface components {
             update_time: number;
             /** Version Id */
             version_id: string;
+        };
+        /** AgentRunEvent */
+        AgentRunEvent: {
+            /** Created At */
+            created_at: number;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Message Id */
+            message_id: string;
+            /** Session Id */
+            session_id: string;
+            /** Type */
+            type: string;
         };
         /** AgentView */
         AgentView: {
@@ -2129,6 +2160,50 @@ export interface operations {
                         /** Code */
                         code: number;
                         data: components["schemas"]["AgentDetail"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    post_complete_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Agent Id */
+                    agent_id: string;
+                    /** Message */
+                    message: string;
+                    /**
+                     * Session Id
+                     * @default null
+                     */
+                    session_id?: string | null;
+                    /**
+                     * Stream
+                     * @default true
+                     */
+                    stream?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["AgentRunEvent"];
                         /** Message */
                         message: string;
                     };

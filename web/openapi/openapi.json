@@ -59,6 +59,40 @@
         "title": "AgentDetail",
         "type": "object"
       },
+      "AgentRunEvent": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "session_id",
+          "message_id",
+          "created_at",
+          "data"
+        ],
+        "title": "AgentRunEvent",
+        "type": "object"
+      },
       "AgentView": {
         "properties": {
           "description": {
@@ -3137,6 +3171,85 @@
                     "data"
                   ],
                   "title": "Envelope[AgentDetail]",
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/agents/chat/completions": {
+      "post": {
+        "operationId": "post_complete_agent",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "agent_id": {
+                    "title": "Agent Id",
+                    "type": "string"
+                  },
+                  "message": {
+                    "title": "Message",
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Session Id"
+                  },
+                  "stream": {
+                    "default": true,
+                    "title": "Stream",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "agent_id",
+                  "message"
+                ],
+                "title": "AgentCompletionBody",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "title": "Code",
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AgentRunEvent"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "title": "AgentRunEnvelope",
                   "type": "object"
                 }
               }
