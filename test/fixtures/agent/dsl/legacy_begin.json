@@ -1,0 +1,5 @@
+{
+  "components": {
+    "begin": { "obj": {"component_name": "Begin"}, "downstream": [], "upstream": [] }
+  }
+}

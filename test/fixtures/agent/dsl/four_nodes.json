@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "components": {
+    "begin": { "obj": { "component_name": "Begin", "params": {"inputs": []} }, "upstream": [], "downstream": ["retrieval_0"] },
+    "retrieval_0": { "obj": { "component_name": "Retrieval", "params": {"query": "{sys.query}"} }, "upstream": ["begin"], "downstream": ["generate_0"] },
+    "generate_0": { "obj": { "component_name": "Generate", "params": {"context": "{retrieval_0.chunks}", "prompt": "Use the supplied facts."} }, "upstream": ["retrieval_0"], "downstream": ["message_0"] },
+    "message_0": { "obj": { "component_name": "Message", "params": {"text": "{generate_0.content}"} }, "upstream": ["generate_0"], "downstream": [] }
+  },
+  "history": [],
+  "retrieval": {},
+  "globals": {"locale": "zh"},
+  "path": [],
+  "layout": { "nodes": {"begin": {"x": 30, "y": 42}}, "viewport": {"zoom": 0.75} }
+}

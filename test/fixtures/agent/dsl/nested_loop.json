@@ -1,0 +1,19 @@
+{
+  "components": {
+    "begin": {"obj": {"component_name": "Begin"}, "downstream": ["loop_0"], "upstream": []},
+    "loop_0": {
+      "obj": {
+        "component_name": "Loop",
+        "params": {"limit": 3},
+        "subgraph": {
+          "components": {
+            "begin": {"obj": {"component_name": "Begin"}, "downstream": ["exit_0"], "upstream": []},
+            "exit_0": {"obj": {"component_name": "ExitLoop"}, "downstream": [], "upstream": ["begin"]}
+          }
+        }
+      },
+      "downstream": [],
+      "upstream": ["begin"]
+    }
+  }
+}
