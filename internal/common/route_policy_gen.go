@@ -22,6 +22,7 @@ type policyRow struct {
 }
 
 var policyExact = []policyFamily{
+	{"/api/v1/agents", "python", "api"},
 	{"/api/v1/auth/logout", "go", "jwt"},
 	{"/api/v1/chat/completions", "python", "api"},
 	{"/api/v1/chats", "python", "api"},
@@ -53,6 +54,7 @@ var policyPrefix = []policyFamily{
 	{"/api/v1/providers/", "python", "api"},
 	{"/api/v1/datasets/", "python", "api"},
 	{"/api/v1/tenants/", "go", "jwt"},
+	{"/api/v1/agents/", "python", "api"},
 	{"/api/v1/chats/", "python", "api"},
 	{"/api/v1/auth/", "go", "none"},
 	{"/v1/tenant/", "go", "jwt"},
@@ -62,6 +64,15 @@ var policyPrefix = []policyFamily{
 }
 
 var policyRows = []policyRow{
+	{"GET", "python", "api", "tenant", []string{"api", "v1", "agents"}, []string{"owner", "admin", "normal"}},
+	{"POST", "python", "api", "tenant", []string{"api", "v1", "agents"}, []string{"owner", "admin", "normal"}},
+	{"DELETE", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},
+	{"GET", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},
+	{"PUT", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}"}, []string{"owner", "admin", "normal"}},
+	{"DELETE", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}", "sessions"}, []string{"owner", "admin", "normal"}},
+	{"GET", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}", "sessions"}, []string{"owner", "admin", "normal"}},
+	{"POST", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}", "sessions"}, []string{"owner", "admin", "normal"}},
+	{"DELETE", "python", "api", "tenant", []string{"api", "v1", "agents", "{agent_id}", "sessions", "{session_id}"}, []string{"owner", "admin", "normal"}},
 	{"POST", "go", "none", "none", []string{"api", "v1", "auth", "login"}, []string{}},
 	{"POST", "go", "jwt", "none", []string{"api", "v1", "auth", "logout"}, []string{}},
 	{"POST", "go", "none", "none", []string{"api", "v1", "auth", "password", "forgot", "otp"}, []string{}},

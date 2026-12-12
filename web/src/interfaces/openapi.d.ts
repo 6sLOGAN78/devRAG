@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_list_agents"];
+        put?: never;
+        post: operations["post_create_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_get_agent"];
+        put: operations["put_save_agent"];
+        post?: never;
+        delete: operations["delete_delete_agent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_list_sessions"];
+        put?: never;
+        post: operations["post_create_session"];
+        delete: operations["delete_bulk_delete_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_delete_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chat/completions": {
         parameters: {
             query?: never;
@@ -814,6 +878,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentDetail */
+        AgentDetail: {
+            /** Description */
+            description: string;
+            /** Dsl */
+            dsl: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Permission
+             * @enum {string}
+             */
+            permission: "me" | "team";
+            /** Revision */
+            revision: number;
+            /** Tenant Id */
+            tenant_id: string;
+            /** Title */
+            title: string;
+            /** Update Time */
+            update_time: number;
+            /** Version Id */
+            version_id: string;
+        };
+        /** AgentView */
+        AgentView: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * Permission
+             * @enum {string}
+             */
+            permission: "me" | "team";
+            /** Revision */
+            revision: number;
+            /** Tenant Id */
+            tenant_id: string;
+            /** Title */
+            title: string;
+            /** Update Time */
+            update_time: number;
+            /** Version Id */
+            version_id: string;
+        };
         /** AlterationView */
         AlterationView: {
             /** Actor */
@@ -1135,6 +1247,11 @@ export interface components {
             /** Deleted */
             deleted: string;
         };
+        /** DeletedCanvas */
+        DeletedCanvas: {
+            /** Deleted */
+            deleted: string;
+        };
         /** DeletedCount */
         DeletedCount: {
             /** Deleted */
@@ -1149,6 +1266,11 @@ export interface components {
         DeletedSession: {
             /** Deleted */
             deleted: string;
+        };
+        /** DeletedSessions */
+        DeletedSessions: {
+            /** Deleted */
+            deleted: number;
         };
         /** DeletedTags */
         DeletedTags: {
@@ -1664,6 +1786,20 @@ export interface components {
             /** Used Tokens */
             used_tokens: number;
         };
+        /** Page[AgentView] */
+        Page_AgentView_: {
+            /** Items */
+            items: components["schemas"]["AgentView"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[SessionDetail] */
+        Page_SessionDetail_: {
+            /** Items */
+            items: components["schemas"]["SessionDetail"][];
+            /** Total */
+            total: number;
+        };
         /** ParseResult */
         ParseResult: {
             /**
@@ -1920,6 +2056,322 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_list_agents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["Page_AgentView_"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    post_create_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Description
+                     * @default
+                     */
+                    description?: string;
+                    /**
+                     * Dsl
+                     * @default null
+                     */
+                    dsl?: {
+                        [key: string]: unknown;
+                    } | string | null;
+                    /**
+                     * Permission
+                     * @default me
+                     * @enum {string}
+                     */
+                    permission?: "me" | "team";
+                    /**
+                     * Tenant Id
+                     * @default null
+                     */
+                    tenant_id?: string | null;
+                    /** Title */
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["AgentDetail"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    get_get_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["AgentDetail"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    put_save_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Description
+                     * @default null
+                     */
+                    description?: string | null;
+                    /**
+                     * Dsl
+                     * @default null
+                     */
+                    dsl?: {
+                        [key: string]: unknown;
+                    } | string | null;
+                    /**
+                     * Permission
+                     * @default null
+                     */
+                    permission?: ("me" | "team") | null;
+                    /** Revision */
+                    revision: number;
+                    /**
+                     * Title
+                     * @default null
+                     */
+                    title?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["AgentDetail"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_delete_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["DeletedCanvas"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    get_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["Page_SessionDetail_"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    post_create_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Name
+                     * @default
+                     */
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["SessionDetail"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_bulk_delete_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Ids */
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["DeletedSessions"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_delete_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Code */
+                        code: number;
+                        data: components["schemas"]["DeletedSessions"];
+                        /** Message */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     post_complete: {
         parameters: {
             query?: never;

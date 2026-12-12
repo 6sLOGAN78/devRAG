@@ -20,6 +20,10 @@ class UserCanvas(BaseModel):
     canvas_category = peewee.CharField(max_length=32, null=False, default="agent_canvas", help_text="Canvas category: agent_canvas|dataflow_canvas", index=True)
     tags = peewee.CharField(max_length=512, null=False, default="", help_text="Comma-separated tags for organizing agents", index=True)
     dsl = JSONField(null=True, default=dict)
+    tenant_id = peewee.CharField(max_length=32, null=True, index=True)
+    version_id = peewee.CharField(max_length=32, null=True)
+    revision = peewee.IntegerField(null=False, default=1)
+    status = peewee.CharField(max_length=1, null=False, default="1")
 
     class Meta:
         table_name = "user_canvas"

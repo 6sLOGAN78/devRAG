@@ -86,6 +86,9 @@ routes:
   - {owner: python, match: prefix, path: /api/v1/chats/, auth: api, body_limit: 1m}
   - {owner: python, match: exact, path: /api/v1/chat/completions, auth: api, body_limit: 1m}
 
+  - {owner: python, match: exact, path: /api/v1/agents, auth: api, body_limit: 2m}
+  - {owner: python, match: prefix, path: /api/v1/agents/, auth: api, body_limit: 2m}
+
   # --- Python catch-alls (/api/v1/system/tokens, /stats, /api/v1/mcp/servers etc. land here, D-04/D-06/D-07) ---
   - {owner: python, match: prefix, path: /api/, auth: api, catch_all: true}
   - {owner: python, match: prefix, path: /v1/, auth: api, catch_all: true}
@@ -93,6 +96,17 @@ routes:
 # Per-endpoint registry (D-30, R-90). roles: owner|admin|normal|invite (pending invitee)|self; empty = any authenticated caller.
 # scope: tenant = the resource belongs to a tenant, non-members get 404 (R-93).
 endpoints:
+  # --- Phase 7 agents and sessions ---
+  - {method: POST, path: "/api/v1/agents", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: GET, path: "/api/v1/agents", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: GET, path: "/api/v1/agents/{agent_id}", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: PUT, path: "/api/v1/agents/{agent_id}", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: DELETE, path: "/api/v1/agents/{agent_id}", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: POST, path: "/api/v1/agents/{agent_id}/sessions", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: GET, path: "/api/v1/agents/{agent_id}/sessions", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: DELETE, path: "/api/v1/agents/{agent_id}/sessions", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+  - {method: DELETE, path: "/api/v1/agents/{agent_id}/sessions/{session_id}", owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true}
+
   # --- served today ---
   - {method: GET, path: /health, owner: go, auth: none, roles: [], scope: none, implemented: true}
   - {method: GET, path: /api/v1/system/ping, owner: go, auth: none, roles: [], scope: none, implemented: true}

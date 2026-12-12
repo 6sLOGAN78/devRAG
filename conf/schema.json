@@ -7985,11 +7985,38 @@
           "auto_increment": false
         },
         {
+          "name": "revision",
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "app_default": 1,
+          "primary_key": false,
+          "auto_increment": false
+        },
+        {
+          "name": "status",
+          "type": "varchar(1)",
+          "nullable": false,
+          "default": null,
+          "app_default": "1",
+          "primary_key": false,
+          "auto_increment": false
+        },
+        {
           "name": "tags",
           "type": "varchar(512)",
           "nullable": false,
           "default": null,
           "app_default": "",
+          "primary_key": false,
+          "auto_increment": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default": null,
+          "app_default": null,
           "primary_key": false,
           "auto_increment": false
         },
@@ -8024,6 +8051,15 @@
           "name": "user_id",
           "type": "varchar(255)",
           "nullable": false,
+          "default": null,
+          "app_default": null,
+          "primary_key": false,
+          "auto_increment": false
+        },
+        {
+          "name": "version_id",
+          "type": "varchar(32)",
+          "nullable": true,
           "default": null,
           "app_default": null,
           "primary_key": false,
@@ -8077,6 +8113,13 @@
           "name": "usercanvas_tags",
           "columns": [
             "tags"
+          ],
+          "unique": false
+        },
+        {
+          "name": "usercanvas_tenant_id",
+          "columns": [
+            "tenant_id"
           ],
           "unique": false
         },

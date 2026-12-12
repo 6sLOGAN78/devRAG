@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir uv==0.9.18 \
     && pip uninstall -y uv \
     && rm -rf /root/.cache
 COPY api ./api
+COPY agent ./agent
 COPY common ./common
 COPY rag ./rag
 COPY deepdoc ./deepdoc

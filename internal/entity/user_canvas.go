@@ -16,11 +16,15 @@ type UserCanvas struct {
 	ID             string     `gorm:"column:id;primaryKey;autoIncrement:false;not null" json:"id"`
 	Permission     string     `gorm:"column:permission;not null" json:"permission"`
 	Release        bool       `gorm:"column:release;not null" json:"release"`
+	Revision       int32      `gorm:"column:revision;not null" json:"revision"`
+	Status         string     `gorm:"column:status;not null" json:"status"`
 	Tags           string     `gorm:"column:tags;not null" json:"tags"`
+	TenantID       *string    `gorm:"column:tenant_id" json:"tenant_id"`
 	Title          *string    `gorm:"column:title" json:"title"`
 	UpdateDate     *time.Time `gorm:"column:update_date" json:"update_date"`
 	UpdateTime     *int64     `gorm:"column:update_time" json:"update_time"`
 	UserID         string     `gorm:"column:user_id;not null" json:"user_id"`
+	VersionID      *string    `gorm:"column:version_id" json:"version_id"`
 }
 
 // TableName returns the exact table name.

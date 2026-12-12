@@ -14,6 +14,7 @@ cannot express "own": a ``me`` dataset belongs to its creator alone, with no own
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from api.db.database import DB
@@ -48,7 +49,9 @@ def joined_tenants(user_id: str) -> dict[str, str]:
     """
     if not user_id:
         return {}
-    with DB.connection_context():
+    # A caller may already hold a lock in an open transaction.
+    context = DB.connection_context() if DB.is_closed() else nullcontext()
+    with context:
         rows = list(
             UserTenant.select(UserTenant.tenant_id, UserTenant.role).where(
                 (UserTenant.user_id == user_id) & (UserTenant.status == _ACTIVE) & (UserTenant.role.in_(_MEMBER_ROLES))

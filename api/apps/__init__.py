@@ -49,6 +49,7 @@ def create_app(
     register_middleware(app, settings)
     register_auth_gate(app, settings, principal_resolver or auth_service.make_resolver(settings.security.secret_key))
 
+    from api.apps.restful_apis.agent_api import agent_bp
     from api.apps.restful_apis.chat_api import chat_bp
     from api.apps.restful_apis.chat_session_api import chat_session_bp
     from api.apps.restful_apis.completion_api import completion_bp
@@ -80,6 +81,7 @@ def create_app(
     app.register_blueprint(parse_bp)
     app.register_blueprint(chunk_bp)
     app.register_blueprint(retrieval_bp)
+    app.register_blueprint(agent_bp)
     app.register_blueprint(chat_bp)
     app.register_blueprint(chat_session_bp)
     app.register_blueprint(completion_bp)
