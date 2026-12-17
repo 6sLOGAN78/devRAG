@@ -68,14 +68,14 @@ class EmbedRunner:
         future = self._executor().submit(self._encode_blocking, texts, ctx, dimension)
         return wait_for(future, control)
 
-    def describe_image(self, image: bytes, model_id: str, ctx: TaskContext, control: TaskControl) -> str:
+    def describe_image(self, image: bytes, model_id: str, ctx: TaskContext, control: TaskControl, *, figure_context: str | None = None) -> str:
         def describe():
             release_database_connection()
             with self._limiters.embed_limiter:
                 control.check()
                 bundle = LLMBundle(ctx.tenant_id,model_id,"vision",settings=self._settings)
                 control.check()
-                return bundle.describe(image)
+                return bundle.describe(image) if figure_context is None else bundle.describe(image, figure_context=figure_context)
         control.check()
         result = wait_for(self._executor().submit(describe),control)
         control.check()

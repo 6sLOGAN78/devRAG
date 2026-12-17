@@ -134,14 +134,15 @@ def test_a_pdf_without_any_text_fails_with_no_readable_text_after_one_attempt(wo
 
 
 def test_a_method_that_is_not_built_is_refused_by_the_service_and_fails_terminal_in_the_worker(world):
+    unknown_method = "unbuilt-test-method"
     refused = add_document(world, "a.txt", paragraphs(2))
-    sql("UPDATE `document` SET `parser_id` = 'qa' WHERE `id` = %s", (refused,))
+    sql("UPDATE `document` SET `parser_id` = %s WHERE `id` = %s", (unknown_method, refused))
     late = add_document(world, "b.txt", paragraphs(2))
     with rig_for(world) as rig:
         with pytest.raises(ServiceError):
             rig.parse(refused)
         rig.parse(late)
-        sql("UPDATE `document` SET `parser_id` = 'qa' WHERE `id` = %s", (late,))
+        sql("UPDATE `document` SET `parser_id` = %s WHERE `id` = %s", (unknown_method, late))
         rig.start_rollup()
         rig.start_executor()
         wait_until(finished(late, "4"), timeout=60, interval=0.25)

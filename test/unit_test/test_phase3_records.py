@@ -126,6 +126,6 @@ def test_earlier_open_blockers_stay_open(repo_root, ident):
     assert not re.search(r"^- Status: closed", _blocker(repo_root, ident), re.M)
 
 
-@pytest.mark.parametrize("ident", ["B-31", "B-32", "B-33"])
-def test_phase3_open_risks_are_recorded_as_open(repo_root, ident):
-    assert re.search(r"^- Status: open", _blocker(repo_root, ident), re.M)
+@pytest.mark.parametrize(("ident", "status"), [("B-31", "resolved"), ("B-32", "open"), ("B-33", "open")])
+def test_phase3_blocker_statuses_match_verification(repo_root, ident, status):
+    assert re.search(rf"^- Status: {status}\b", _blocker(repo_root, ident), re.M)

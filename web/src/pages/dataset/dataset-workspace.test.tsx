@@ -343,6 +343,15 @@ describe("Who can do what (D-09, D-20, D-27)", () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(await within(screen.getByTestId("dataset-meta")).findByText("2 documents")).toBeInTheDocument();
   });
+
+  it("moves focus to the dataset title after the last document is deleted", async () => {
+    server.documents[DATASET_ID] = [documentRow(1)];
+    renderPage();
+    await userEvent.click(await screen.findByTestId("document-delete"));
+    await userEvent.click(await screen.findByTestId("document-delete-confirm"));
+    expect(await screen.findByRole("heading", { name: "No documents yet" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
 });
 
 describe("Upload files (UI-12, DOC-01)", () => {
@@ -410,6 +419,21 @@ describe("Upload files (UI-12, DOC-01)", () => {
     const transfer = { types: ["text/uri-list"], files: [] };
     expect(fireEvent.dragOver(page, { dataTransfer: transfer })).toBe(true);
     expect(fireEvent.drop(page, { dataTransfer: transfer })).toBe(true);
+    expect(screen.queryByTestId("upload-dialog")).toBeNull();
+  });
+
+  it("ignores a folder-only drop and dismisses the overlay without opening upload", async () => {
+    renderPage();
+    const page = await screen.findByTestId("dataset-page");
+    const folder = new File([], "reports");
+    const transfer = {
+      types: ["Files"],
+      items: [{ kind: "file", getAsFile: () => folder, webkitGetAsEntry: () => ({ isDirectory: true }) }],
+    };
+    fireEvent.dragEnter(page, { dataTransfer: transfer });
+    expect(await screen.findByTestId("dataset-drop-overlay")).toBeVisible();
+    expect(fireEvent.drop(page, { dataTransfer: transfer })).toBe(false);
+    expect(screen.queryByTestId("dataset-drop-overlay")).toBeNull();
     expect(screen.queryByTestId("upload-dialog")).toBeNull();
   });
 

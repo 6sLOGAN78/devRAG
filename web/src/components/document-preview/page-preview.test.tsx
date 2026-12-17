@@ -377,9 +377,9 @@ describe("PagePreview boxes (UI-16, R-164)", () => {
     await waitFor(() => expect(screen.getAllByTestId("preview-box")).toHaveLength(2));
   });
 
-  it("says a hand-added chunk has no place on a page, keeps the page and draws no box", async () => {
+  it("explains when the selected chunk has no page highlight and keeps the page", async () => {
     show({ selection: selection([]), start: 4 });
-    expect(await screen.findByTestId("preview-away-note")).toHaveTextContent("This chunk was added by hand and has no place on a page.");
+    expect(await screen.findByTestId("preview-away-note")).toHaveTextContent("There is no page highlight for this chunk.");
     expect(screen.queryByTestId("preview-goto")).toBeNull();
     expect(screen.queryByTestId("preview-box")).toBeNull();
     expect(screen.getByTestId("preview-caption")).toHaveTextContent("Page 4 of 13");

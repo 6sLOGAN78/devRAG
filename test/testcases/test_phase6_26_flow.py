@@ -28,7 +28,7 @@ def test_pdf_parser_choices_match_operator_configuration_without_exposing_addres
             doc = upload_text(ingress, owner, dataset, planted_pdf(), "backend-source.pdf", mime="application/pdf")
             names = ok(api(ingress, "GET", "/api/v1/parser-backends", owner.token))["available"]
             assert "deepdoc" in names
-            assert all(name in {"deepdoc", "docling", "mineru"} for name in names)
+            assert all(name in {"deepdoc", "docling", "mineru", "tcadp", "somark", "opendataloader", "figure"} for name in names)
             scene = Scene(ingress, owner, fake, dataset)
             with ChromeSession() as browser:
                 _set_viewport(browser)
@@ -38,7 +38,7 @@ def test_pdf_parser_choices_match_operator_configuration_without_exposing_addres
                 browser.wait_for("!!document.querySelector('[data-testid=field-layout]')", "PDF parser settings")
                 browser.wait_for("!!document.querySelector('[data-testid=field-chunk-size]')", "chunking form")
                 options = browser.evaluate("[...document.querySelectorAll('[data-testid=field-pdf-backend] option')].map(option=>option.value)")
-                if any(name in names for name in ("docling", "mineru")):
+                if any(name != "deepdoc" for name in names):
                     browser.wait_for("!!document.querySelector('[data-testid=field-pdf-backend]')", "configured backend selection")
                     options = browser.evaluate("[...document.querySelectorAll('[data-testid=field-pdf-backend] option')].map(option=>option.value)")
                     assert set(options) == set(names)

@@ -103,7 +103,7 @@ Each item names the plan that creates it.
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Provider key placed in `docker/.env` | D-02 | Only the user holds the key; it is never pasted in chat, committed or printed | Already done on 2026-10-08 (D-25); `scripts/preflight.sh` reports "present" and the gate fails with a fixed message if it is ever removed |
-| Chinese strings of the new screens | UI-42 context | Drafted by the implementer; review is the open B-18 item | Native-speaker review before release |
+| Chinese strings of the new screens | UI-42 context | Translation quality requires a reader | User accepted on December 11, 2026. See 03-HUMAN-UAT.md. |
 
 All other phase behaviors have automated verification.
 

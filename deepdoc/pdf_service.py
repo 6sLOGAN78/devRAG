@@ -28,6 +28,7 @@ class PDFOptions(BaseModel):
     thumbnail: StrictBool = False
     page_sizes: StrictBool = False
     layout: StrictBool = False
+    figures: StrictBool = False
     max_pages: StrictInt = Field(default=20000, ge=1, le=20000)
     max_text_bytes: StrictInt = Field(default=32 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
 
@@ -154,7 +155,7 @@ def _parse(path: Path, options: PDFOptions, ocr) -> dict[str, Any]:
                 image = image if image is not None else pdf.rasterize_page(path, index, zoom=3)
                 regions = ocr.layout(image, (width, height))
                 page_blocks = apply_layout(page_blocks or [], regions)
-                report.layout_backend = "deepdoc-onnx"
+                report.layout_backend = "figure" if options.figures else "deepdoc-onnx"
                 report.layout_regions += len(regions)
                 table_blocks = _table_blocks(image, regions, words, index + 1, width, height, ocr.runtime)
                 table_regions = [r for r in regions if r.label_id == 5]
@@ -190,7 +191,7 @@ def _parse(path: Path, options: PDFOptions, ocr) -> dict[str, Any]:
 def process(operation: str, content: bytes, raw_options: dict[str, Any], ocr) -> dict[str, Any] | bytes:
     try:
         options = PDFOptions.model_validate(raw_options)
-        if options.end < options.start or not math.isfinite(options.zoom):
+        if options.end < options.start or not math.isfinite(options.zoom) or (options.figures and (operation != "parse" or not options.layout)):
             raise NativeError("invalid_options")
     except ValidationError:
         raise NativeError("invalid_options") from None

@@ -1,30 +1,17 @@
 ---
 phase: 03-models-knowledge-bases-and-upload
 verified: 2026-10-10
-status: human_needed
+status: passed
 score: 5/5 success criteria verified; 65/65 requirement IDs claimed by a plan and satisfied; 0 gaps
 overrides_applied: 0
 gaps: []
-human_verification:
-  - test: "Window drop guard in a headed browser (B-31)"
-    expected: "Dropping a file on the page header (outside the dataset drop area) does not make the browser navigate to or open the file; a dropped folder is ignored"
-    why_human: "Headless Chrome driven through Input.dispatchDragEvent does not navigate an unguarded page, so no automated assertion can fail; only jsdom covers the guard"
-  - test: "Keyboard focus return after the upload, dataset settings and delete dialogs (B-31)"
-    expected: "Closing each dialog with Escape or its button returns focus to the control that opened it"
-    why_human: "Covered by jsdom onCloseAutoFocus tests only, never in a real browser"
-  - test: "Visual and accessibility pass of the model settings page, datasets gallery, dataset page and upload dialog in light and dark theme (UI-10, UI-11, UI-12, UI-37, 03-UI-SPEC.md)"
-    expected: "Layout, contrast, focus ring, empty states and the workspace selector match 03-UI-SPEC.md"
-    why_human: "The models settings page is exercised by jsdom plus live API-client tests, not rendered by a real Chrome. Only the datasets and dataset pages run in real Chrome, and only as functional journeys"
-  - test: "Read the Phase 3 Chinese strings in web/src/locales/zh.json"
-    expected: "Provider, dataset, document and upload text reads correctly; corrections go into zh.json"
-    why_human: "Strings are draft Chinese written by the agent (D-21); key parity is checked by tests but no Chinese reader has reviewed the text"
 ---
 
 # Phase 3: Models, Knowledge Bases and Upload Verification Report
 
 **Phase goal:** A tenant can connect a real model provider, create a knowledge base whose index is provisioned with the right vector dimension, and upload documents into it.
 **Verified:** 2026-10-10
-**Status:** human_needed. All five success criteria hold against the running stack. The four open items need a person; none is a gap.
+**Status:** passed. All five success criteria hold against the running stack. The December 11 headed Chrome checks passed for the drop guard, dialog focus and the visual and keyboard review in both themes. The user accepted the Chinese copy. [UAT evidence](03-HUMAN-UAT.md)
 **Re-verification:** No, initial verification.
 
 Evidence types used below: **RUN** = I ran it in this session; **GATE** = taken from the committed gate record (`03-29-GATE-LOG.md`, `03-VALIDATION.md`); **CODE** = read in the source; **NOT** = not verified.
@@ -100,14 +87,14 @@ None is a gap. They are follow-ups for a hardening plan or `/gsd-code-review 3 -
 
 ## Open items not verified
 
-- **NOT:** headed-browser behaviour (B-31) and visual or accessibility review: see the human items.
+- **RUN:** On December 11 the assistant verified headed file and folder drops, dialog focus, and the light and dark visual and keyboard check. [UAT evidence](03-HUMAN-UAT.md)
 - **NOT:** a live proof for Azure, Ollama and the generic OpenAI-compatible entry. D-15 and D-03 allow contract tests only; only OpenRouter was run live.
 - **NOT:** the Go tiers (`go vet`, Go tests) and `scripts/clean_room.sh` were not re-run by me; they rest on the gate record (3 clean runs, attempt 4, after three recorded restarts caused by a Go matrix scope fix, a transient provider timeout, and a test defect fixed in the test).
 - Host overrides from B-33 (`vm.max_map_count`, `PREFLIGHT_PORTS=`, `LIVE_BASE_URL`) are still needed on this machine; B-32 (forgot-password test timing under load) is a Phase 2 test and I used `--maxWorkers=4`.
 
 ## Gaps summary
 
-No gaps. Every success criterion was exercised by tests I ran against the live stack, including one real OpenRouter run. Status is `human_needed` only because four items (B-31 browser behaviour, visual pass, Chinese text) cannot be checked by a tool.
+Every success criterion has running-stack evidence, including the historical OpenRouter run. All four UAT checks passed.
 
 ---
 

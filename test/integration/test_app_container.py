@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from api.db.migrations.runner import DEFAULT_MIGRATIONS_DIR, discover
 from test.conftest import REPO_ROOT, stack_env
 from test.helpers.wait import wait_until
 
@@ -51,7 +52,9 @@ def test_init_exited_zero_with_schema_ok() -> None:
     cid = _container_id("init")
     assert _inspect(cid, "{{.State.ExitCode}}") == "0"
     logs = _run([DOCKER, "logs", cid])
-    assert "schema OK: 38 tables" in logs.stdout + logs.stderr
+    tables = json.loads((REPO_ROOT / "conf" / "schema.json").read_text(encoding="utf-8"))["tables"]
+    latest, _, _ = discover(DEFAULT_MIGRATIONS_DIR)[-1]
+    assert f"schema OK: {len(tables)} tables, schema.version={latest:04d}" in logs.stdout + logs.stderr
 
 
 def test_app_healthy_with_10s_interval() -> None:

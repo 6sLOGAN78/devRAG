@@ -776,10 +776,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Reconciliation, Guardrails and Dual-Stack Foundation | 24/24 | Complete | 2026-10-07 |
-| 2. Identity, Tenancy and Authorization | 28/28 | Awaiting verification | - |
+| 2. Identity, Tenancy and Authorization | 28/28 | Verified; human UAT pending | 2026-10-08 |
 | 3. Models, Knowledge Bases and Upload | 31/31 | Complete | 2026-10-10 |
 | 4. Ingestion Pipeline | 35/35 | Complete with three clean-room passes | 2026-12-12 |
 | 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Passed with accepted validation exceptions | 2026-12-11 |
-| 6. Deep Parsing and Chunking Breadth | 22/30 | Executing; controlled tags and metadata passed | - |
+| 6. Deep Parsing and Chunking Breadth | 27/30 | Executing; 06-27 OCR models passed (live provider gate open) | - |
 | 7. Agents and Workflows | 0/24 | Planned | - |
 | 8. Go Surface, CLI, Integrations, Billing and Production Deployment | 0/TBD | Not started | - |

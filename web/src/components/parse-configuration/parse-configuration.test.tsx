@@ -2,11 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useForm } from "react-hook-form";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Form } from "@/components/ui/form";
 import { ParseConfiguration } from ".";
 import { fromEscaped, toEscaped } from "./delimiters";
 import { chunkFormSchema, type ChunkFormInput } from "./schema";
+
+vi.mock("@/hooks/use-llm-request", () => ({ useModelsRequest: () => ({ data: [] }) }));
 
 const VALID = { method: "m", chunkSize: "512", delimiters: "\\n", overlap: "0" };
 
@@ -86,7 +88,7 @@ describe("parse configuration schema", () => {
 
 const ocrModel = (name: string, provider: string) => ({ id: `${name}@${provider}`, name, provider, type: "ocr", dimension: null, maxTokens: 8192, instance: "default", usedTokens: 0 });
 
-function Probe({ initial = VALID, availableBackends = [], ocrModels = [] }: { initial?: ChunkFormInput; availableBackends?: ("docling" | "mineru")[]; ocrModels?: ReturnType<typeof ocrModel>[] }) {
+function Probe({ initial = VALID, availableBackends = [], ocrModels = [] }: { initial?: ChunkFormInput; availableBackends?: Parameters<typeof ParseConfiguration>[0]["availableBackends"]; ocrModels?: ReturnType<typeof ocrModel>[] }) {
   const form = useForm<ChunkFormInput>({ resolver: zodResolver(chunkFormSchema, undefined, { raw: true }), defaultValues: initial });
   return (
     <Form {...form}>
@@ -128,6 +130,26 @@ describe("ParseConfiguration", () => {
     render(<Probe initial={{ ...VALID, layoutRecognize: "mineru" }} />);
     expect(screen.getByRole("status")).toHaveTextContent("MinerU is not configured");
     expect(screen.getByRole("option", { name: "MinerU" })).toBeDisabled();
+  });
+  it("offers configured Tencent and SoMark parsers and preserves an unavailable selection", async () => {
+    render(<Probe initial={{ ...VALID, layoutRecognize: "somark" }} availableBackends={["tcadp"]} />);
+    const selector = screen.getByRole("combobox", { name: "PDF parser" });
+    expect(selector).toHaveValue("somark");
+    expect(screen.getByRole("option", { name: "SoMark" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("SoMark is not configured");
+    await userEvent.selectOptions(selector, screen.getByRole("option", { name: "Tencent LKEAP" }));
+    expect(selector).toHaveValue("tcadp");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  it("offers separate OpenDataLoader and Figure choices and shows the vision model only for Figure", async () => {
+    render(<Probe availableBackends={["opendataloader", "figure"]} />);
+    const selector = screen.getByRole("combobox", { name: "PDF parser" });
+    await userEvent.selectOptions(selector, "opendataloader");
+    expect(selector).toHaveValue("opendataloader");
+    expect(screen.queryByTestId("field-image-model")).toBeNull();
+    await userEvent.selectOptions(selector, "figure");
+    expect(selector).toHaveValue("figure");
+    expect(screen.getByTestId("field-image-model")).toBeInTheDocument();
   });
   it("offers PaddleOCR and Mistral only while a model of that provider is configured, and keeps them distinct", async () => {
     render(<Probe ocrModels={[ocrModel("mistral-ocr-2505", "Mistral")]} />);

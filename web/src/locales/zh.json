@@ -146,7 +146,7 @@
       "title": "创建你的账户",
       "submit": "创建账户",
       "pending": "正在创建你的账户",
-      "createdSignIn": "账号已创建。请登录以继续。",
+      "createdSignIn": "账户已创建。请登录以继续。",
       "haveAccount": "已有账户?",
       "signIn": "登录"
     },
@@ -442,7 +442,7 @@
       "confirm": "撤回邀请",
       "done": "邀请已撤回"
     },
-    "noTeammates": "还没有队友。邀请已有 devRag 账户的人来共享此工作区。",
+    "noTeammates": "还没有其他团队成员。可邀请已有 devRag 账户的人加入此工作区。",
     "joinedWorkspaces": "你已加入的工作区",
     "ownedBy": "所有者:{{owner}}",
     "leave": {
@@ -513,7 +513,7 @@
     },
     "dimensions": "{{count}} 维",
     "badge": {
-      "defaultChat": "默认对话",
+      "defaultChat": "默认对话模型",
       "defaultEmbedding": "默认嵌入"
     },
     "empty": {
@@ -593,10 +593,10 @@
     "deleted": "{{provider}} 凭据已删除",
     "defaults": {
       "title": "默认模型",
-      "chat": "默认聊天模型",
+      "chat": "默认对话模型",
       "embedding": "默认嵌入模型",
       "embeddingHelp": "新建的数据集将使用此模型。已有的数据集保留创建时所用的模型。",
-      "noChat": "请先添加带有聊天模型的提供商。",
+      "noChat": "请先添加提供对话模型的服务。",
       "noEmbedding": "请先添加带有嵌入模型的提供商。",
       "submit": "保存默认设置",
       "saved": "默认模型已保存",

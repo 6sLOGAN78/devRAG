@@ -278,15 +278,28 @@ class DeepDocSettings:
     docling_version: str = ""
     mineru_url: str = ""
     mineru_version: str = ""
+    tcadp_url: str = ""
+    tcadp_version: str = ""
+    tcadp_region: str = ""
+    somark_url: str = ""
+    somark_version: str = ""
+    opendataloader_url: str = ""
+    opendataloader_version: str = ""
 
     def configured_pdf_backends(self) -> tuple[str, ...]:
         if not self.url:
             return ()
-        names = ["deepdoc"]
+        names = ["deepdoc", "figure"]
         if self.docling_url and self.docling_version:
             names.append("docling")
         if self.mineru_url and self.mineru_version:
             names.append("mineru")
+        if self.tcadp_url and self.tcadp_version == "2024-05-22" and self.tcadp_region:
+            names.append("tcadp")
+        if self.somark_url and self.somark_version == "v1":
+            names.append("somark")
+        if self.opendataloader_url and self.opendataloader_version == "2.6.0":
+            names.append("opendataloader")
         return tuple(names)
 
 
@@ -563,17 +576,21 @@ def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
         if len(token) < 24:
             raise ConfigError("invalid value for config key: deepdoc.api_token")
     optional = {}
-    for name in ("docling", "mineru"):
+    versions = {"tcadp": "2024-05-22", "somark": "v1", "opendataloader": "2.6.0"}
+    for name in ("docling", "mineru", *versions):
         backend_url = _optional(sec, f"{name}_url").rstrip("/")
         version = _optional(sec, f"{name}_version")
         if bool(backend_url) != bool(version):
             raise ConfigError(f"incomplete deepdoc.{name} backend configuration")
         if name == "mineru" and version and not (version.startswith(("2.", "3.")) or version == "4.1.6"):
             raise ConfigError("unsupported deepdoc.mineru response version")
+        if name in versions and version and version != versions[name]:
+            raise ConfigError(f"unsupported deepdoc.{name} response version")
         if backend_url:
             try:
                 parsed = urlsplit(backend_url)
-                valid = (parsed.scheme in {"http", "https"} and parsed.hostname and parsed.port != 0
+                schemes = {"https"} if name in ("tcadp", "somark") else {"http", "https"}
+                valid = (parsed.scheme in schemes and parsed.hostname and parsed.port != 0
                          and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
                          and parsed.path in {"", "/"})
             except ValueError:
@@ -582,6 +599,10 @@ def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
                 raise ConfigError(f"invalid deepdoc.{name} backend configuration")
         optional[f"{name}_url"] = backend_url
         optional[f"{name}_version"] = version
+    region = _optional(sec, "tcadp_region")
+    if bool(optional["tcadp_url"]) != bool(region) or (region and (len(region) > 64 or not region.replace("-", "").isalnum())):
+        raise ConfigError("invalid deepdoc.tcadp region configuration")
+    optional["tcadp_region"] = region
     return DeepDocSettings(url, token, _bounded(sec, "deepdoc", "timeout_seconds", 60, 60), **optional)
 
 

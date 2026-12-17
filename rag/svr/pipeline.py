@@ -29,7 +29,7 @@ from rag.chunking.factory import get_chunker, get_chunker_config
 from rag.chunking.types import Chunk
 from rag.parsers.pdf import thumbnail_data_url
 from rag.parsers.router import parser_for_suffix
-from rag.parsers.types import ParseLimits, ParseReport, SourceFile
+from rag.parsers.types import CLOUD_PDF_BACKENDS, ParseLimits, ParseReport, SourceFile
 from rag.parsers.tags import TagFeature
 from rag.svr.chunk_doc import build_row, l2_normalize, parsed_chunk_id
 from rag.svr.control import LockLost, TaskCancelled, TaskControl
@@ -134,6 +134,18 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
     def text_blocks(blocks):
         # Assets are normalized remotely already; persist once and substitute opaque ids before chunking.
         materialized = list(blocks)
+        if spec.name == "pdf" and ctx.parser_config.get("layout_recognize") == "figure":
+            from api.db.services.tenant_model_service import get_defaults
+            from rag.parsers.backends.figure import caption_figures
+
+            model_id = ctx.parser_config.get("image_model") or get_defaults(ctx.tenant_id).vision
+            if not model_id:
+                raise TaskFailure("parse", "model_unavailable")
+
+            def describe(image: bytes, context: str) -> str:
+                return deps.embedder.describe_image(image, model_id, ctx, control, figure_context=context)
+
+            materialized = caption_figures(materialized, describe, control.check)
         if spec.name == "image" and not ctx.parser_config.get("picture_ocr_only",False):
             from api.db.services.tenant_model_service import get_defaults
             model_id = ctx.parser_config.get("image_model") or get_defaults(ctx.tenant_id).vision
@@ -180,7 +192,8 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
                 options["table_title"] = ctx.doc_name.rsplit(".", 1)[0]
         if ctx.parser_id == "qa" and spec.name == "xlsx":
             options["structured_records"] = True
-        if ctx.parser_id in {"one", "paper", "laws", "resume"} and spec.name == "pdf":
+        if (ctx.parser_id in {"one", "paper", "laws", "resume"} and spec.name == "pdf"
+                and ctx.parser_config.get("layout_recognize") not in CLOUD_PDF_BACKENDS):
             from rag.parsers.page_selection import selected_ranges
             from rag.parsers.errors import FileTooLarge
 

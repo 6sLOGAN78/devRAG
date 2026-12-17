@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import httpx
 
 from rag.parsers.backend_registry import BackendEndpoint, BackendUnavailable, page_box, request_json
-from rag.parsers.types import ParsedBlock
+from rag.parsers.types import PageBox, ParsedBlock
 
 
-def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]], selected: set[int]) -> list[ParsedBlock]:
+def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]], selected: set[int], *,
+              picture: Callable[[dict[str, Any], tuple[PageBox, ...]], ParsedBlock | None] | None = None) -> list[ParsedBlock]:
     try:
         if payload["status"] != "success":
             raise BackendUnavailable()
@@ -35,7 +37,7 @@ def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]
                 for child in item["children"]:
                     visit(child["$ref"])
                 return
-            if family == "pictures":
+            if family == "pictures" and picture is None:
                 return  # Image references are never fetched or passed through.
             text = item.get("text", "")
             if family == "tables" and not text:
@@ -66,7 +68,10 @@ def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]
                 else:
                     raise BackendUnavailable()
                 boxes.append(page_box(page, values, page_sizes))
-            if boxes:
+            if family == "pictures" and picture is not None:
+                if boxes and (block := picture(item, tuple(boxes))) is not None:
+                    blocks.append(block)
+            elif boxes:
                 sizes = {box.page: page_sizes[box.page] for box in boxes}
                 blocks.append(ParsedBlock(text, kind, tuple(boxes), sizes, layout_label=layout))
             elif text and not item.get("prov"):

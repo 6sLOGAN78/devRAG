@@ -26,6 +26,7 @@ from api.db.services.task_service import TaskContext
 from api.db.services.totals_service import settle_totals
 from common.ingest_codes import RUN_RUNNING
 from common.settings import Settings
+from rag.parsers.types import CLOUD_PDF_BACKENDS
 from rag.queue.queue_base import QueueMessage, TaskQueue
 from rag.svr import healthcheck
 from rag.svr.control import LockLost, ShutdownRequested, TaskCancelled, TaskControl
@@ -42,6 +43,10 @@ BEAT_SECONDS = 5.0
 READ_BLOCK_MS = 1000
 OUTAGE_WAIT_SECONDS = 2.0
 BACKOFF_STEP_SECONDS = 0.25
+
+
+def _cloud_pdf_task(ctx: TaskContext | dataset_job_service.DatasetChild) -> bool:
+    return isinstance(ctx, TaskContext) and ctx.doc_suffix.lower().lstrip(".") == "pdf" and ctx.parser_config.get("layout_recognize") in CLOUD_PDF_BACKENDS
 
 
 class Outcome(Enum):
@@ -109,12 +114,12 @@ class Executor:
         if not lock.acquire():
             return Outcome.DEFERRED
         try:
-            return self._locked(message, lock)
+            cap = 1 if _cloud_pdf_task(ctx) else ingest.max_attempts
+            return self._locked(message, lock, cap)
         finally:
             lock.release()
 
-    def _locked(self, message: QueueMessage, lock: TaskLock) -> Outcome:
-        cap = self.settings.ingest.max_attempts
+    def _locked(self, message: QueueMessage, lock: TaskLock, cap: int) -> Outcome:
         claim = task_service.claim_attempt(message.task_id, cap)
         if claim.outcome in (task_service.GONE, task_service.FINISHED):
             self.queue.ack(message)
@@ -151,6 +156,8 @@ class Executor:
             result = self._pipeline(ctx, control)
             control.check()
         except ShutdownRequested:
+            if _cloud_pdf_task(ctx):
+                return self._failed(message, ctx, lock, control, TaskFailure("parse", "worker_lost"), attempt)
             return self._hand_on(message, ctx, lock, refund=True)
         except TaskCancelled:
             if isinstance(ctx, dataset_job_service.DatasetChild):
@@ -190,7 +197,7 @@ class Executor:
 
     def _failed(self, message: QueueMessage, ctx: TaskContext | dataset_job_service.DatasetChild, lock: TaskLock, control: TaskControl, failure: TaskFailure, attempt: int) -> Outcome:
         ingest = self.settings.ingest
-        if failure.terminal or attempt >= ingest.max_attempts:
+        if failure.terminal or attempt >= ingest.max_attempts or _cloud_pdf_task(ctx):
             task_service.mark_task_failed(ctx.task_id, failure.line())
             if isinstance(ctx, dataset_job_service.DatasetChild):
                 dataset_job_service.settle(ctx.job_id)

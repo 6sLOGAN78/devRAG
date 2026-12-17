@@ -75,7 +75,7 @@ def test_static_assertions() -> None:
 # Nothing listens on 9380 in this container, so a body that Nginx lets through to Python would be a 502, never a 413.
 OVERSIZE_PROBE = (
     "nginx; head -c 2097152 /dev/zero | tr '\\0' ' ' | "
-    "curl -s -o /dev/null -w '%{{http_code}}' --retry 20 --retry-delay 0 --retry-max-time 8 --retry-connrefused "
+    "curl -s -o /dev/null -w '\\nprobe_http_status=%{{http_code}}\\n' --retry 20 --retry-delay 0 --retry-max-time 8 --retry-connrefused "
     "-X POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1{path}"
 )
 
@@ -87,4 +87,5 @@ def test_chat_families_refuse_a_2_mib_body_with_413_before_the_app(path: str) ->
            "--entrypoint", "sh", IMAGE, "-c", SETUP.format(conf="ragflow.conf") + OVERSIZE_PROBE.format(path=path)]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.strip().endswith("413"), proc.stdout + proc.stderr
+    statuses = [line for line in proc.stdout.splitlines() if line.startswith("probe_http_status=")]
+    assert statuses == ["probe_http_status=413"], proc.stdout + proc.stderr

@@ -412,6 +412,6 @@ async def test_backend_availability_route_is_authenticated_and_contains_names_on
     assert denied.status_code == 401
     allowed = await client.get("/api/v1/parser-backends", headers={"Authorization": f"Bearer {resolver.token}"})
     assert allowed.status_code == 200
-    assert (await allowed.get_json())["data"] == {"available": ["deepdoc", "docling", "mineru"]}
+    assert (await allowed.get_json())["data"] == {"available": ["deepdoc", "figure", "docling", "mineru"]}
     assert "docling.example" not in (await allowed.get_data()).decode()
     assert "mineru.example" not in (await allowed.get_data()).decode()

@@ -184,6 +184,7 @@ export function DatasetWorkspace({ dataset, ready, onDeleted, onDeleteDialogChan
     const files = readDropped(event.dataTransfer)
       .filter((entry) => !entry.isDirectory)
       .map((entry) => entry.file);
+    if (files.length === 0) return;
     uploadOpener.current = null;
     setDropped(files);
     setUploadOpen(true);
@@ -258,6 +259,7 @@ export function DatasetWorkspace({ dataset, ready, onDeleted, onDeleteDialogChan
           onPageChange={setPage}
           onSearch={search}
           onUpload={() => openUpload()}
+          pageTitleRef={title}
           onEmptyChange={setDocumentsEmpty}
         />
       ) : (

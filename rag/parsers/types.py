@@ -19,6 +19,8 @@ from rag.parsers.audio_segments import AudioSpan
 from rag.parsers.email_types import EmailEnvelope
 
 BLOCK_KINDS = frozenset({"text", "heading", "table", "slide", "sheet", "code", "list", "image", "audio"})
+CLOUD_PDF_BACKENDS = ("tcadp", "somark")
+OPERATOR_PDF_BACKENDS = ("docling", "mineru", *CLOUD_PDF_BACKENDS, "opendataloader")
 LayoutLabel = Literal["_background_", "Text", "Title", "Figure", "Figure caption", "Table", "Table caption", "Header", "Footer", "Reference", "Equation"]
 LAYOUT_LABELS = get_args(LayoutLabel)
 MAX_NOTES = 200

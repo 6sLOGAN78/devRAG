@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ServerFieldError } from "@/components/create-dataset-dialog/server-field-error";
 import { CHUNK_SIZE_MAX, CHUNK_SIZE_MIN, OVERLAP_MAX, OVERLAP_MIN } from "@/constants/chunk-methods";
 import type { ChunkFormInput, ParseConfigField } from "./schema";
-import type { ExternalPdfBackend } from "@/services/parser-backend-service";
+import { EXTERNAL_PDF_BACKENDS, type ExternalPdfBackend } from "@/services/parser-backend-service";
 import type { ModelView } from "@/services/model-service";
 
 /** The OCR backends of the PDF parser and the provider that serves each one. */
@@ -40,15 +40,26 @@ export interface ParseConfigurationProps {
   onEdit?: (field: ParseConfigField) => void;
 }
 
+function ImageModelField({ control, disabled }: { control: Control<ChunkFormInput>; disabled: boolean }) {
+  const { t } = useTranslation();
+  const models = useModelsRequest("vision");
+  return <FormField control={control} name="imageModel" render={({ field }) => (
+    <FormItem>
+      <FormLabel>{t("datasets.chunking.imageModel")}</FormLabel>
+      <FormControl><LlmSelect type="vision" data-testid="field-image-model" models={models.data ?? []}
+        value={field.value ?? ""} onChange={field.onChange} disabled={disabled} /></FormControl>
+    </FormItem>
+  )} />;
+}
+
 function PictureFields({control,disabled}:{control:Control<ChunkFormInput>;disabled:boolean}) {
   const {t}=useTranslation();
-  const visionModels=useModelsRequest("vision");
   const ocrOnly=useWatch({control,name:"pictureOcrOnly"});
   return (
     <>
         <p data-testid="picture-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.pictureSettings")}</p>
         <FormField control={control} name="pictureOcrOnly" render={({field})=><FormItem><FormLabel>{t("datasets.chunking.pictureOcrOnly")}</FormLabel><FormControl><input type="checkbox" data-testid="field-picture-ocr-only" checked={field.value ?? false} disabled={disabled} onChange={e=>field.onChange(e.target.checked)}/></FormControl></FormItem>}/>
-        <FormField control={control} name="imageModel" render={({field})=><FormItem><FormLabel>{t("datasets.chunking.imageModel")}</FormLabel><FormControl><LlmSelect type="vision" data-testid="field-image-model" models={visionModels.data ?? []} value={field.value ?? ""} onChange={field.onChange} disabled={disabled || ocrOnly}/></FormControl></FormItem>}/>
+        <ImageModelField control={control} disabled={disabled || Boolean(ocrOnly)} />
     </>
   );
 }
@@ -112,7 +123,7 @@ export function ParseConfiguration({ control, availableBackends = [], ocrModels 
               disabled={disabled || field.value === false}
               onChange={(event) => { onEdit?.("layoutRecognize"); field.onChange(event.target.value); }}>
               <option value="deepdoc">{t("datasets.chunking.field.deepdoc")}</option>
-              {(["docling", "mineru"] as const).map((name) =>
+              {EXTERNAL_PDF_BACKENDS.map((name) =>
                 availableBackends.includes(name) || field.value === name
                   ? <option key={name} value={name} disabled={!availableBackends.includes(name)}>{t(`datasets.chunking.field.${name}`)}</option>
                   : null)}
@@ -129,6 +140,7 @@ export function ParseConfiguration({ control, availableBackends = [], ocrModels 
         </FormItem>
       )} />
       {isOcrBackend(layout) ? <OcrFields control={control} disabled={disabled} backend={layout} models={ocrModels}/> : null}
+      {layout === "figure" && !picture ? <ImageModelField control={control} disabled={disabled} /> : null}
       <FormField control={control} name="pageRanges" render={({ field }) => (
         <FormItem>
           <FormLabel>{t("datasets.chunking.field.pages")}</FormLabel>

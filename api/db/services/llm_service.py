@@ -284,14 +284,14 @@ class LLMBundle:
         self._report_usage(driver.last_usage)
         return result.blocks
 
-    def describe(self, image: bytes) -> str:
+    def describe(self, image: bytes, *, figure_context: str | None = None) -> str:
         from rag.llm.vision_model import VisionBase
         driver = self._driver
         if not isinstance(driver, VisionBase):
             raise TypeError("this bundle was not built for vision")
         self._reset_last_usage()
         try:
-            text, _ = driver.describe(image)
+            text, _ = driver.describe(image) if figure_context is None else driver.describe(image, figure_context=figure_context)
         except ModelException as exc:
             raise self._failure(exc) from None
         finally:

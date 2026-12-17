@@ -7,14 +7,16 @@ import math
 import os
 import tempfile
 import time
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from threading import Event
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 
-from rag.parsers.types import PageBox, ParsedBlock
+from rag.parsers.assets import MAX_ASSETS, encode_asset
+from rag.parsers.types import CLOUD_PDF_BACKENDS, OPERATOR_PDF_BACKENDS, PageBox, ParsedBlock
 
 
 class BackendUnavailable(Exception):
@@ -25,7 +27,7 @@ class BackendUnavailable(Exception):
 class BackendEndpoint:
     url: str
     version: str
-    token: str = ""
+    token: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
         try:
@@ -148,11 +150,16 @@ def page_box(page: int, values: tuple[float, float, float, float], page_sizes: d
 def wire_result(name: str, blocks: list[ParsedBlock], page_sizes: dict[int, tuple[float, float]], max_text_bytes: int) -> dict[str, Any]:
     if not blocks or len(blocks) > 100000 or sum(len(block.text.encode()) for block in blocks) > max_text_bytes:
         raise BackendUnavailable()
+    assets = [asset for block in blocks for asset in block.assets]
+    if len(assets) > MAX_ASSETS or sum(len(asset.content) for asset in assets) > 24 * 1024 * 1024:
+        raise BackendUnavailable()
     pages_with_text = {box.page for block in blocks if block.text.strip() for box in block.boxes}
+    if name == "tcadp":
+        pages_with_text = {page for block in blocks if block.text.strip() for page in block.page_sizes}
     wire = []
     for block in blocks:
         item = asdict(replace(block, assets=(), table=None))
-        item["assets"], item["table"] = [], None
+        item["assets"], item["table"] = [encode_asset(asset) for asset in block.assets], None
         wire.append(item)
     return {"schema_version": 1, "blocks": wire,
             "report": {"pages_total": len(page_sizes), "pages_without_text": len(page_sizes) - len(pages_with_text),
@@ -161,7 +168,7 @@ def wire_result(name: str, blocks: list[ParsedBlock], page_sizes: dict[int, tupl
 
 def configured_endpoint(name: str) -> BackendEndpoint:
     """Read only process-level operator settings, never document-submitted options."""
-    if name not in {"docling", "mineru"}:
+    if name not in OPERATOR_PDF_BACKENDS:
         raise BackendUnavailable()
     prefix = f"PDF_BACKEND_{name.upper()}"
     url = os.environ.get(f"{prefix}_URL", "")
@@ -172,24 +179,36 @@ def configured_endpoint(name: str) -> BackendEndpoint:
     if name == "mineru" and not (version.startswith(("2.", "3.")) or version == "4.1.6"):
         raise BackendUnavailable()
     try:
+        if name in CLOUD_PDF_BACKENDS and (urlsplit(url).scheme != "https" or not os.environ.get(f"{prefix}_TOKEN")):
+            raise BackendUnavailable()
         return BackendEndpoint(url, version, os.environ.get(f"{prefix}_TOKEN", ""))
     except ValueError:
         raise BackendUnavailable() from None
 
 
-def run_selected(name: str, content: bytes, raw_options: dict[str, Any]) -> dict[str, Any]:
+def run_selected(name: str, content: bytes, raw_options: dict[str, Any], *, stopped: Event | None = None,
+                 deadline: float = 60) -> dict[str, Any]:
     """Called by DeepDoc's single executor; inspect the original PDF for canonical page dimensions."""
     from pydantic import ValidationError
 
     from deepdoc import pdf
     from deepdoc.model_runtime import NativeError
     from deepdoc.pdf_service import PDFOptions
+    from rag.parsers.backends.cloud import CloudFailure, CloudRequest
     from rag.parsers.errors import FileDamaged, FileTooLarge
+    from rag.parsers.page_selection import selected_ranges
 
-    if name not in {"docling", "mineru"} or raw_options.get("backend") != name:
+    if name not in OPERATOR_PDF_BACKENDS or raw_options.get("backend") != name:
         raise NativeError("invalid_options")
     try:
-        options = PDFOptions.model_validate({key: value for key, value in raw_options.items() if key != "backend"})
+        option_fields = {key: value for key, value in raw_options.items() if key != "backend"}
+        ranges = option_fields.pop("ranges", []) if name in CLOUD_PDF_BACKENDS else []
+        if not isinstance(ranges, list) or len(ranges) > 128 or any(
+            not isinstance(pair, list) or len(pair) != 2 or any(type(page) is not int for page in pair) or not 1 <= pair[0] <= pair[1]
+            for pair in ranges
+        ):
+            raise NativeError("invalid_options")
+        options = PDFOptions.model_validate(option_fields)
         if not options.layout or options.end < options.start:
             raise NativeError("invalid_options")
     except ValidationError:
@@ -220,18 +239,38 @@ def run_selected(name: str, content: bytes, raw_options: dict[str, Any]) -> dict
                             page.close()
                 finally:
                     document.close()
-            selected = set(range(max(0, options.start) + 1, min(total, options.end) + 1))
+            intervals = selected_ranges(ranges, (max(0, options.start), min(total, options.end)))
+            selected = {page for first, end in intervals for page in range(first + 1, end + 1)}
             if not selected:
                 raise BackendUnavailable()
-            if name == "docling":
+            if name == "tcadp":
+                from rag.parsers.backends.tcadp import parse
+
+                blocks = parse(content, endpoint, page_sizes, selected, request=CloudRequest(min(50, deadline), stopped),
+                               region=os.environ.get("PDF_BACKEND_TCADP_REGION", ""),
+                               identifier=os.environ.get("PDF_BACKEND_TCADP_SECRET_ID", ""))
+            elif name == "somark":
+                from rag.parsers.backends.somark import parse
+
+                blocks = parse(content, endpoint, page_sizes, selected, request=CloudRequest(min(50, deadline), stopped))
+            elif name == "docling":
                 from rag.parsers.backends.docling import parse
+
+                blocks = parse(content, endpoint, page_sizes, selected)
+            elif name == "opendataloader":
+                from rag.parsers.backends.opendataloader import parse
+
+                blocks = parse(content, endpoint, page_sizes, selected)
             else:
                 from rag.parsers.backends.mineru import parse
-            blocks = parse(content, endpoint, page_sizes, selected)
+
+                blocks = parse(content, endpoint, page_sizes, selected)
             return wire_result(name, blocks, {page: page_sizes[page] for page in selected}, options.max_text_bytes)
     except FileTooLarge:
         raise NativeError("file_too_large", 413) from None
     except FileDamaged:
         raise NativeError("file_damaged", 400) from None
+    except CloudFailure as exc:
+        raise NativeError(exc.code, exc.status) from None
     except (BackendUnavailable, OSError, pdf.pdfium.PdfiumError):
         raise NativeError("backend_failure", 502) from None

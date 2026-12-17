@@ -1,0 +1,10 @@
+# Include this override when an operator enables cloud PDF parsing.
+services:
+  deepdoc:
+    networks:
+      - deepdoc
+      - deepdoc-egress
+
+networks:
+  deepdoc-egress:
+    driver: bridge

@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from typing import Any, Protocol
 
 from quart import Quart, jsonify, request
@@ -15,6 +17,7 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 from deepdoc.model_runtime import NativeError
 from deepdoc.ocr_result import validate_result
+from rag.parsers.types import CLOUD_PDF_BACKENDS, OPERATOR_PDF_BACKENDS
 
 
 class OCRRuntime(Protocol):
@@ -55,6 +58,7 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
 
     async def execute(operation: str):
         nonlocal inflight
+        stopped = None
         if inflight is not None and not inflight.done():
             return jsonify(schema_version=1, error="busy"), 503
         if request.mimetype != "multipart/form-data":
@@ -90,6 +94,7 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
                     raise ValueError
             except (ValueError, RecursionError):
                 return jsonify(schema_version=1, error="invalid_options"), 400
+            backend = options.get("backend") if operation == "parse" else None
             if operation == "cluster":
                 if set(options) != {"seed"}:
                     return jsonify(schema_version=1, error="invalid_options"), 400
@@ -109,11 +114,16 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
                 if set(options) - {"language", "probe"}:
                     return jsonify(schema_version=1, error="invalid_options"), 400
                 call = getattr(runtime, "process_asr", None)
-            elif operation == "parse" and options.get("backend") in {"docling", "mineru"}:
+            elif backend in OPERATOR_PDF_BACKENDS:
                 from rag.parsers.backend_registry import run_selected
 
+                if backend in CLOUD_PDF_BACKENDS:
+                    stopped = Event()
+
                 def selected_call():
-                    return run_selected(options["backend"], content, options)
+                    if stopped is not None:
+                        return run_selected(backend, content, options, stopped=stopped, deadline=deadline)
+                    return run_selected(backend, content, options)
 
                 call, args = selected_call, ()
             else:
@@ -122,7 +132,7 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
                 return jsonify(schema_version=1, error="capability_unavailable"), 503
             if operation == "asr":
                 args = (content, options)
-            elif operation != "cluster" and not (operation == "parse" and options.get("backend") in {"docling", "mineru"}):
+            elif operation != "cluster" and backend not in OPERATOR_PDF_BACKENDS:
                 args = (operation, content, options)
         inflight = asyncio.get_running_loop().run_in_executor(executor, call, *args)
         # Retrieving exceptions prevents unhandled-future logs if the client goes away.
@@ -152,6 +162,9 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
             return jsonify(schema_version=1, error=exc.code), exc.status
         except Exception:
             return jsonify(schema_version=1, error="native_failure"), 500
+        finally:
+            if stopped is not None:
+                stopped.set()
 
     @app.post("/v1/ocr")
     async def ocr():
@@ -199,6 +212,9 @@ async def main() -> None:
     from deepdoc.model_runtime import ModelRuntime
     from deepdoc.native_runtime import NativeRuntime
 
+    # HTTP client diagnostics include URLs. Cloud result URLs may be signed.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     token = os.environ.get("DEEPDOC_API_TOKEN", "")
     if len(token) < 24:
         raise ValueError("an operator token is required")

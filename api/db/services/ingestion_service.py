@@ -45,6 +45,7 @@ from common.ratelimit import FixedWindowLimiter, RateLimited, RateLimitUnavailab
 from common.settings import Settings
 from rag.chunking.factory import available as chunker_available
 from rag.parsers.router import parseable
+from rag.parsers.types import CLOUD_PDF_BACKENDS
 from rag.queue.factory import get_queue
 from rag.queue.queue_base import QueueUnavailable, TaskQueue
 from rag.utils.es_conn import get_doc_store
@@ -180,8 +181,11 @@ def _check_all(settings: Settings, visible: VisibleDataset, documents: Sequence[
 def _page_ranges(settings: Settings, storage: Storage, doc: Document) -> list[tuple[int, int]]:
     """Page ranges of one document. The count comes from ``pdf_page_count`` (cached); a damaged or unreadable PDF yields the single full range (the worker fails it, D-25)."""
     total = pdf_page_count(settings, doc.id, doc.location or "", doc.content_hash or "", doc.suffix or "", storage=storage)
-    selected = (doc.parser_config or {}).get("pages") if (doc.suffix or "").lower() == "pdf" else None
-    if getattr(doc, "parser_id", "naive") in {"one", "paper", "laws", "resume"}:
+    config = doc.parser_config or {}
+    is_pdf = (doc.suffix or "").lower() == "pdf"
+    selected = config.get("pages") if is_pdf else None
+    cloud_pdf = is_pdf and config.get("layout_recognize") in CLOUD_PDF_BACKENDS
+    if cloud_pdf or getattr(doc, "parser_id", "naive") in {"one", "paper", "laws", "resume"}:
         from rag.parsers.page_selection import selected_ranges
 
         bounds = (0, total if total is not None else 1_000_000)

@@ -46,10 +46,11 @@ func liveDef(t *testing.T) SchemaDef {
 func TestVerifySchemaPassesOnLiveDatabase(t *testing.T) {
 	cfg := liveConfig(t)
 	db := openCfg(t, cfg.MySQL)
-	rep, err := VerifySchema(context.Background(), db.SchemaProvider(), liveDef(t))
+	def := liveDef(t)
+	rep, err := VerifySchema(context.Background(), db.SchemaProvider(), def)
 	require.NoError(t, err)
 	require.NoError(t, rep.Err())
-	assert.Equal(t, 39, rep.Tables)
+	assert.Equal(t, len(def.Tables), rep.Tables)
 }
 
 func TestVerifySchemaOnScratchCopyPositiveThenNegative(t *testing.T) {
@@ -95,7 +96,7 @@ func TestMigrateBinaryExitsNonZeroOnDriftAndZeroOnLive(t *testing.T) {
 	// live database
 	live, err := run(confPath())
 	require.NoError(t, err, live)
-	assert.Contains(t, live, "schema OK: 39 tables")
+	assert.Contains(t, live, fmt.Sprintf("schema OK: %d tables", len(liveDef(t).Tables)))
 
 	// drifted scratch copy
 	doc, err := scratch.Qualified("document")

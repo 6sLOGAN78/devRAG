@@ -97,12 +97,12 @@ Each row is attached to the plan and task that delivers and verifies it. Green m
 
 ## Manual-Only Verifications
 
-These stay open. Automated rows above do not replace them (BLOCKERS B-20 and B-19).
+Real SMTP delivery and verification on the Phase 8 routes remain open (B-20 and B-19).
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Reset email delivered through a real SMTP server | AUTH-16 | Only the local mail-catcher is available here; no production SMTP account | Set the SMTP variables in `docker/.env` to a real server, request a reset for your own address, confirm the email arrives |
-| Chinese interface text reads correctly | UI-42 | Translation quality needs a reader of the language | Switch the interface to Chinese and read through login, settings and team pages |
+| Chinese interface text reads correctly | UI-42 | Translation quality needs a reader of the language | User accepted on December 11, 2026. See 02-HUMAN-UAT.md. |
 | Beta token on real bot, search-bot and MCP routes | AUTH-23 | Those routes are built in Phase 8; Phase 2 proves the middleware on a test-registered route | Re-check in Phase 8 |
 
 ---

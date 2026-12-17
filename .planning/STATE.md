@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase6 plan27 OCR models verified on rebuilt stack; plans28-30 pending
-last_updated: "2026-11-19"
-last_activity: 2026-11-19 -- Plan27 PaddleOCR/Mistral OCR slice passed real-stack integration 12/12 and e2e 4/4; live provider gate open
+stopped_at: Phase 4 and Phase 5 verification complete. Phase 6 plans 06-28 and 06-29 have local evidence and await the provider gate.
+last_updated: "2026-12-12"
+last_activity: 2026-12-12 -- Phase 6 local scanned-PDF citation journey passed
 progress:
   total_phases: 8
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 176
   completed_plans: 173
-  percent: 97
+  percent: 98
 ---
 
 # Project State
@@ -21,18 +21,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-05)
 
 **Core value:** A user can upload a document into a knowledge base and get an accurate, cited answer to a question about it, end-to-end through the real pipeline (parse, chunk, embed, index, hybrid retrieve, rerank, generate), with no mocked stages.
-**Current focus:** Phase 6 execution — Plan 06-27 after verified Docling and MinerU selection
+**Current focus:** Phase 6 stack verification for Tencent LKEAP, SoMark, OpenDataLoader and figure captions.
 
 ## Current Position
 
 Phase: 6 (deep-parsing-and-chunking-breadth) — EXECUTING
-Plan: 28 of 30; plans01–27 functionally complete; Tencent LKEAP (TCADP) and SoMark parsing next
-Status: Plans01–26 complete; R232..257 recorded. Real pinned Docling Serve1.38.2 and MinerU4.1.6 Basic services, recorded responses, configured Chrome-to-worker journeys, indexed facts and completion ledgers passed. The MinerU 202 path has deterministic bounded-poll tests; the pinned wrapper has no cancel route. An integration prerequisite bug caused one unapproved extra local MinerU submit: 9 observed against the approved8, zero paid. The Phase6 final budget gate remains open. Local ASR3/3 retained.
-Prior checks: Phase5 UAT5/6 passed (two user answer judgments and delegated screenshot/Chinese/footprint review). Final Phase5 acceptance remains pending; Phase4 B36 remains separately deferred. Prior paid evidence retained.
-Current checkpoint:26 summary, acquisition ledger and probe ledger carry exact artifacts and the 9/8 budget exception. Focused Python49, integration1, ordinary browser1, real Docling1, real MinerU1, frontend23 and CI7 passed after current app/DeepDoc rebuilds. No paid call. The Docling image and MinerU scope were stopped after verification; the app/DeepDoc/two-worker stack was healthy at last check. Do not make another external parser submit under the approved packet. Phase6 gate, Phase5 final human acceptance and Phase4 B36 remain open.
-Last activity: 2026-11-05
+Plan: 28 of 30. Plans 01–27 are functionally complete.
+Status: Plans 06-28 and 06-29 passed focused browser verification against the rebuilt Docker stack. Figure captions passed the browser-to-worker and document-asset check. The OpenDataLoader runtime fixture, live providers and Phase 6 exit checks remain open.
+Prior checks: All six Phase 5 UAT checks are complete. The user accepted Phase 5 and its validation exceptions on December 11, 2026. The user accepted the Phase 4 PDF page cap and shared text-block highlights. All three Phase 4 clean-room runs passed and B-36 is resolved.
+Current checkpoint: `06-GATE-LOG.md` records 31 focused passes and a Chrome journey from scanned PDF to its cited page. The prior parser packet recorded 9 submissions against 8 approved with zero paid calls. A newly approved submission allowance is needed for live parsing.
+Last activity: 2026-12-12. Three Phase 4 clean-room runs passed under the approved memory scope. Runs 2 and 3 are in `ragflow-logs/phase4-clean-room/remaining-runs.log`. The total reserved for OpenRouter was $0.7782 against the $1 cap. The app and worker returned to their regular Compose configuration.
 
-Progress: 172/176 currently planned execution plans functionally complete (98%); Phase6 26/30 complete, final budget exception pending.
+Progress: 173 of 176 currently planned execution plans functionally complete. Phase 6 is at 27 of 30.
 
 ## Performance Metrics
 
@@ -259,9 +259,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-10-27
-Stopped at: Phase6 execution requested; exact package/model/live-limit snapshot explicitly approved. Plans06-01/02 complete, continuing06-03 remote PDF slice. Preserve Phase5 final-acceptance pending and B36. No commits.
-Resume file: .planning/phases/06-deep-parsing-and-chunking-breadth/.continue-here.md
+Last session: 2026-12-11
+Stopped at: The rebuilt stack passed focused browser and parser integration checks. Figure captions passed through the worker and index. Plan 06-28 still needs configured provider evidence, and plan 06-29 still needs the pinned OpenDataLoader fixture. Live provider checks await budget and credentials.
+Resume file: .planning/phases/06-deep-parsing-and-chunking-breadth/06-29-CHECKPOINT.md
 
 2026-10-27 full-access resume: B-39/B-40 conditions no longer reproduce. Project guard confirms existing containers belong to this checkout; all devrag services are healthy. Approved BGE model/revision, AVX2, 3 GiB and cpuset 0,2,4,6 verified. Final row runs in durable 05-RERANK-RECOVERY.log with 05-RERANK-BGE-RECOVERY.samples.json per repetition. Full unit suite runs separately on cores 8–15 in 05-UNIT-RECOVERY.log. No paid inference repeated.
 

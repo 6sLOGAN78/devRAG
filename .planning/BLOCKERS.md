@@ -161,12 +161,11 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 - Needed from user: none. The Phase 8 planner must add a live check of the beta token on each real route.
 - Workaround in repo: none needed; the middleware is not stubbed, only its consumers are absent.
 
-## B-20 Manual-only verifications (real SMTP delivery, Chinese text review)
+## B-20 Real SMTP delivery of password reset
 - Status: open
-- Affects: AUTH-16..18 (real SMTP), UI-42 (zh copy), `02-VALIDATION.md` Manual-Only table
-- Evidence: the reset flow is proven end to end against the local mail catcher (Mailpit) over SMTP, three times in the gate. No real SMTP account exists here. The Chinese strings in `web/src/locales/zh.json` were written by the agent and have not been read by a Chinese reader.
-- Needed from user: (1) set the SMTP variables in `docker/.env` to a real server, request a reset for your own address and confirm the email arrives; (2) read the Chinese interface (login, profile, API tokens, team, forgot password) and correct `zh.json`.
-- Workaround in repo: none; both items stay open until a person does them.
+- Affects: AUTH-16..18 and the real SMTP row in `02-VALIDATION.md`.
+- Evidence: the reset flow passed end to end through Mailpit. The user confirmed the recipient on December 11, 2026. The local configuration points to Mailpit and lacks authenticated external SMTP credentials. The user accepted the Chinese copy for Phases 2–4.
+- Needed: access to an authorized SMTP sender. Receipt and acceptance of the test code will be verified after configuration.
 
 ## B-21 API tokens are stored in plaintext (BILL-01)
 - Status: open
@@ -241,12 +240,10 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 - Needed from user: a decision on a strict CSP at the Nginx layer (script-src self, no inline scripts beyond the hashed theme bootstrap) in a hardening phase; whether the avatar-input test may be changed to match an `aria-hidden` input.
 - Workaround in repo: no `dangerouslySetInnerHTML`, no raw HTML rendering, strict avatar data-URL regex; client telemetry that records URLs must not be added without redacting `/system/tokens/`.
 
-## B-31 Browser behaviours covered by jsdom tests only (Phase 3 UI)
-- Status: open
+## B-31 File drop and dialog focus in headed Chrome (Phase 3 UI)
+- Status: resolved on December 11, 2026
 - Affects: UI-10, UI-11, UI-12 (datasets, upload dialog), WCAG focus handling
-- Evidence: plan 03-26 ran the real-Chrome journeys (deep link into a joined workspace, real file input, real file drop onto the dataset page, a throttled 12 MiB upload) and they pass, but two things could not be confirmed in a real browser. (1) The window drop guard (a file dropped on the header must not make the browser open it): headless Chrome driven through `Input.dispatchDragEvent` does not navigate an unguarded page to the dropped file (a control run failed to fail), so an assertion could never go red and was removed rather than kept as a vacuous check. The folder-drop-ignored case is in the same position. (2) Focus return after the upload, settings and delete dialogs. Both are covered by jsdom tests only.
-- Needed from user: a manual check in a headed browser (drop a file on the header; open and close each dialog with the keyboard), or a harness that can reproduce the navigation.
-- Workaround in repo: jsdom tests for the guard and for every dialog's `onCloseAutoFocus`.
+- Evidence: Headed Chrome observed a canceled default action for an actual file entry dropped on the header. A directory entry dropped within the dataset opened an empty upload dialog before the fix and was ignored afterward. The same browser verified focus after closing upload, settings and delete dialogs and after successful deletes removed the original controls. Vitest covered the folder-only drop and focus after deleting the last document. [UAT evidence](phases/03-models-knowledge-bases-and-upload/03-HUMAN-UAT.md)
 
 ## B-32 Phase 2 `forgot-password.test.tsx` can hit its 5 s timeout under heavy host load
 - Status: open
@@ -330,7 +327,7 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
 - Workaround in repo: none; affected checks fail rather than skip. Previously recorded evidence files are unchanged.
 
 ## B-42 Four integration tests are out of date and one is flaky (found 2026-11-19)
-- Status: open
+- Status: resolved for the local integration suite on December 11, 2026. The live ASR prerequisite remains in B-41.
 - Affects: full integration tier (1,003 passed / 6 failed in 06-27-INTEGRATION.log)
 - Evidence: each failure below reproduces on a clean `HEAD` (b3d8923) worktree without plan 06-27 changes, except the nginx case, which passed 3/3 on rerun.
   - `test_app_container.py::test_init_exited_zero_with_schema_ok` expects 38 tables; Phase 6 migrations now give 41 (schema.version 0007).
@@ -338,5 +335,7 @@ Also this phase: WR-16, WR-19, WR-26 (plan 02-02) and CR-02, WR-04, WR-24 (plan 
   - `test_executor_loop.py::test_a_method_that_is_not_built_*` uses `qa` as an unbuilt method; plan 06-09 built `qa`.
   - `test_nginx.py::test_chat_families_refuse_a_2_mib_body_with_413_before_the_app` is order-sensitive: the freshly pulled nginx image can write its access-log line after the status code on stdout.
   - `test_phase6_16.py::test_exact_local_asr_wav_fact_and_timestamp_index` refuses by design because the approved ASR cap is exhausted (evidence preservation, not a regression; also needs the ASR model, see B-41).
-- Needed from user: nothing; needs a small test-maintenance task.
-- Workaround in repo: none applied; the tests were not weakened.
+- Current checkpoint (2026-12-11): schema assertions now read the checked-in schema and migration inventory. The 0003 tests isolate the original migration window. The unknown chunker fixture no longer uses the implemented `qa` method, and the Nginx probe labels its exact HTTP status independently of log order. The changed integration tests collect. Full execution requires the Docker stack, and the ASR prerequisite and exhausted cap still apply.
+- Docker-enabled verification (2026-12-11): all seven targeted MySQL, executor and Nginx cases passed on the rebuilt core stack. The initial Nginx attempt timed out while Docker was downloading its image, then all three paths passed with the image available. The separate ASR live check still depends on a new budget.
+- The live Go DAO suite also found a stale 39-table assertion in the direct schema check. It now uses the checked-in schema, as the migration binary check does. The full Go DAO integration target passed on the rebuilt MySQL and Valkey services.
+- The wider Python run passed 989 tests, with eight TEI setup errors while the service was unavailable. After restoring TEI, all eight passed on rerun. The serial integration run passed all 15 tests. The combined result covers all 1,012 non-live integration cases.

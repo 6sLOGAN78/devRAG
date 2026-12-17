@@ -22,6 +22,8 @@
         "documentGone": "The document was deleted while it was being parsed.",
         "unknown": "Parsing failed for an unexpected reason.",
         "nativeUnavailable": "The native parsing service is not available. Try again shortly.",
+        "cloudParserForbidden": "The cloud PDF parser rejected its credentials. Ask an operator to check the configuration.",
+        "cloudParserTimeout": "The cloud PDF parser did not finish in time.",
         "chunkTooLong": "The whole document exceeds the embedding model context. Choose another chunking method.",
         "qaInvalid": "Each Q&A record needs one nonempty question and answer. Use Question and Answer columns or explicit text pairs."
       },

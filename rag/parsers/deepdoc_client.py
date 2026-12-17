@@ -14,12 +14,25 @@ from common.settings import DeepDocSettings
 from rag.parsers.assets import InvalidAsset, ParsedAsset, decode_asset
 from rag.parsers.errors import FileDamaged, FileTooLarge, NoReadableText, ParserError
 from rag.parsers.tables import Table
-from rag.parsers.types import BLOCK_KINDS, LAYOUT_LABELS, PageBox, ParsedBlock, ParseLimits, ParseReport, SourceFile
+from rag.parsers.types import BLOCK_KINDS, CLOUD_PDF_BACKENDS, LAYOUT_LABELS, OPERATOR_PDF_BACKENDS, PageBox, ParsedBlock, ParseLimits, ParseReport, SourceFile
 
 
 class NativeUnavailable(ParserError):
     code = "native_unavailable"
     message = "the native parsing service is not available"
+
+
+class CloudParserFailure(ParserError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__()
+
+
+_CLOUD_ERRORS = {
+    (502, "backend_forbidden"): "cloud_parser_forbidden",
+    (504, "backend_timeout"): "cloud_parser_timeout",
+    (504, "native_timeout"): "cloud_parser_timeout",
+}
 
 
 class DeepDocClient:
@@ -67,6 +80,16 @@ class DeepDocClient:
                                 raise NoReadableText()
                         raise FileDamaged()
                     if response.status_code != 200:
+                        if options and options.get("backend") in CLOUD_PDF_BACKENDS and response.status_code in (502, 504):
+                            raw = bytearray()
+                            for part in response.iter_bytes():
+                                raw.extend(part)
+                                if len(raw) > 4096:
+                                    raise NativeUnavailable()
+                            refusal = json.loads(raw)
+                            error = refusal.get("error") if isinstance(refusal, dict) else None
+                            if isinstance(error, str) and (code := _CLOUD_ERRORS.get((response.status_code, error))):
+                                raise CloudParserFailure(code)
                         raise NativeUnavailable()
                     result = bytearray()
                     for chunk in response.iter_bytes():
@@ -133,11 +156,15 @@ class DeepDocClient:
     def parse(self, source: SourceFile, report: ParseReport, *, page_range: tuple[int, int] | None, limits: ParseLimits | None, parser_config: dict[str, Any] | None = None) -> list[ParsedBlock]:
         limit = limits or ParseLimits()
         layout = (parser_config or {}).get("layout_recognize", False)
-        if type(layout) is not bool and layout not in {"deepdoc", "docling", "mineru"}:
+        if type(layout) is not bool and layout not in ("deepdoc", "figure", *OPERATOR_PDF_BACKENDS):
             raise NativeUnavailable()
         options = {"max_pages": limit.max_pages, "max_text_bytes": limit.max_text_bytes, "layout": layout is not False}
-        if layout in {"docling", "mineru"}:
+        if layout in OPERATOR_PDF_BACKENDS:
             options["backend"] = layout
+        if layout == "figure":
+            options["figures"] = True
+        if layout in CLOUD_PDF_BACKENDS and (ranges := (parser_config or {}).get("pages")):
+            options["ranges"] = ranges
         if page_range is not None:
             options.update(start=page_range[0], end=page_range[1])
         data = self._request("/v1/parse", source.path, options)
@@ -149,8 +176,8 @@ class DeepDocClient:
             if type(total) is not int or type(missing) is not int or not 0 <= missing <= total <= limit.max_pages:
                 raise ValueError
             backend, regions = raw_report.get("layout_backend"), raw_report.get("layout_regions", 0)
-            expected_backend = layout if layout in {"docling", "mineru"} else "deepdoc-onnx"
-            region_limit = 100000 if expected_backend in {"docling", "mineru"} else 300 * total
+            expected_backend = layout if layout in ("figure", *OPERATOR_PDF_BACKENDS) else "deepdoc-onnx"
+            region_limit = 100000 if expected_backend in OPERATOR_PDF_BACKENDS else 300 * total
             if backend not in (None, expected_backend) or type(regions) is not int or not 0 <= regions <= region_limit:
                 raise ValueError
             if options["layout"] and backend != expected_backend and total:
@@ -171,6 +198,11 @@ class DeepDocClient:
                         raise ValueError
                     if any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in dimensions):
                         raise ValueError
+                    if layout in CLOUD_PDF_BACKENDS:
+                        if page_range is not None and not page_range[0] < page <= page_range[1]:
+                            raise ValueError
+                        if options.get("ranges") and not any(start <= page <= end for start, end in options["ranges"]):
+                            raise ValueError
                 boxes = []
                 for box in raw["boxes"]:
                     page = box["page"]
@@ -200,7 +232,10 @@ class DeepDocClient:
                     crop, box = crops[0], boxes[0]
                     if crop.page != box.page or abs(crop.width - (box.x1 - box.x0) * 3) > 2 or abs(crop.height - (box.bottom - box.top) * 3) > 2:
                         raise ValueError
-                blocks.append(ParsedBlock(text, kind, tuple(boxes), sizes, layout_label=label, assets=assets, table=table))
+                level = raw.get("heading_level", 0) if layout in CLOUD_PDF_BACKENDS else 0
+                if type(level) is not int or not 0 <= level <= 6:
+                    raise ValueError
+                blocks.append(ParsedBlock(text, kind, tuple(boxes), sizes, layout_label=label, assets=assets, table=table, heading_level=level))
             report.pages_total, report.pages_without_text = total, missing
             report.layout_backend, report.layout_regions = backend, regions
             return blocks

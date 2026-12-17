@@ -9,19 +9,13 @@ human_verification:
   - test: "Real SMTP delivery of the password-reset OTP (AUTH-16, B-20)"
     expected: "With real SMTP settings in docker/.env, requesting a reset for your own address delivers the email with a working code"
     why_human: "Only the local Mailpit catcher exists here; no real provider account"
-  - test: "Read the Chinese interface (login, profile, API tokens, team, forgot password) in web/src/locales/zh.json (UI-42, B-18, B-20)"
-    expected: "Text reads correctly; corrections go into zh.json"
-    why_human: "Strings were written by the agent; nobody has reviewed them as a Chinese reader"
-  - test: "Visual and accessibility pass of the SPA in light and dark theme (UI-43, UI-SPEC)"
-    expected: "Layout, contrast, focus ring, skip link and dialogs match 02-UI-SPEC.md"
-    why_human: "Only the register-to-home flow, sign-out, guard redirect and status page run in a real Chrome; the profile, token, team and reset pages are exercised by jsdom against the live stack, not rendered by a browser"
 ---
 
 # Phase 2: Identity, Tenancy and Authorization Verification Report
 
 **Phase goal:** Users can create an account and securely access their own workspace through either server, and no user can see or change another tenant's data.
 **Verified:** 2026-10-08
-**Status:** human_needed. Every success criterion is backed by code and by a test that exercises it against the live stack. The remaining items need a person (real SMTP, Chinese text, visual review).
+**Status:** human_needed. Every success criterion is backed by code and a test that exercises it against the running stack. The December 11 headed Chrome visual and keyboard pass covered both themes, and the user accepted the Chinese copy. Real SMTP delivery remains open. [UAT evidence](02-HUMAN-UAT.md)
 **Re-verification:** No, initial verification.
 
 Method note: the SUMMARY claims were not taken as evidence. Each criterion was traced from `conf/routes.yaml` through the Go and Python gates, services and DAOs, and the SPA route, page, hook and service, then matched to a test file that was read. The Docker stack was not started. Live results (two gate runs of 3 clean-room runs each on 2026-10-08) are cited only where the test files cover the behaviour.

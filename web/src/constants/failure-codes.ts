@@ -12,6 +12,8 @@ const REASON_LEAF: Readonly<Record<string, string>> = {
   chunker_unavailable: "chunker",
   file_damaged: "damaged",
   native_unavailable: "nativeUnavailable",
+  cloud_parser_forbidden: "cloudParserForbidden",
+  cloud_parser_timeout: "cloudParserTimeout",
   file_too_large: "tooLarge",
   archive_limits_exceeded: "archive",
   provider_timeout: "providerTimeout",

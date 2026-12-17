@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from common.settings import Settings
-from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
+from rag.parsers.types import OPERATOR_PDF_BACKENDS, ParsedBlock, ParseLimits, ParseReport, SourceFile
 
 
 OCR_BACKENDS = frozenset({"paddleocr", "mistral"})
@@ -76,6 +76,10 @@ def parse(source: SourceFile, report: ParseReport, *, page_range: tuple[int, int
         from rag.parsers.deepdoc_client import DeepDocClient
 
         return iter(DeepDocClient(settings.deepdoc).parse(source, report, page_range=page_range, limits=limits, parser_config=parser_config))
+    if backend in ("figure", *OPERATOR_PDF_BACKENDS):
+        from rag.parsers.deepdoc_client import NativeUnavailable
+
+        raise NativeUnavailable()
     return _native().parse(source, report, page_range=page_range, limits=limits)
 
 

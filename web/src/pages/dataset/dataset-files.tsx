@@ -1,5 +1,5 @@
 import { FileUp, SearchX } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBytes, resolveUploadLimits } from "@/components/file-upload-dialog/file-rules";
 import { ChunkMethodDialog, type ChunkTarget } from "@/components/chunk-method-dialog";
@@ -44,6 +44,7 @@ export interface DatasetFilesProps {
   onSearch: (keywords: string) => void;
   /** The empty state's "Upload files" action. */
   onUpload: () => void;
+  pageTitleRef?: RefObject<HTMLHeadingElement | null>;
   /** Called when the empty state starts or stops showing, so the page can hide its own header action. */
   onEmptyChange?: (empty: boolean) => void;
 }
@@ -66,10 +67,10 @@ function TableSkeleton() {
 /**
  * The document table of a dataset (UI-11, DOC-08): search, 20 a page, status badge, progress and a delete icon on the
  * rows the caller may delete. It owns its documents query and the delete confirmation. After a delete, focus goes to
- * the table caption (the row is gone) and a page that became empty steps back to the last page that exists. Names are
- * user text and render as text nodes only.
+ * the table caption or the page title if the table is empty. A page that became empty steps back to the last page
+ * that exists. Names are user text and render as text nodes only.
  */
-export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, onSearch, onUpload, onEmptyChange }: DatasetFilesProps) {
+export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, onSearch, onUpload, pageTitleRef, onEmptyChange }: DatasetFilesProps) {
   const { t, i18n } = useTranslation();
   const documents = useDocumentsRequest({ datasetId: dataset.id, page, keywords });
   const { pollPaused } = usePollHealth(documents);
@@ -90,7 +91,7 @@ export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, on
   const deleted = useRef(false);
   const [target, setTarget] = useState<DocumentView | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [focusCaption, setFocusCaption] = useState(false);
+  const [restoreActionFocus, setRestoreActionFocus] = useState(false);
   const [seenDocuments, setSeenDocuments] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [metadataOpen, setMetadataOpen] = useState(false);
@@ -146,16 +147,15 @@ export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, on
     if (pastEnd) onPageChange(pages, { replace: true });
   }, [pastEnd, pages, onPageChange]);
 
-  // After a delete the row (and the dialog that had focus) is gone: focus the caption once the table is shown again.
-  const tableShown = !documents.isPending && !pastEnd && items.length > 0;
+  // Wait for the current page to settle before choosing the table caption or the page title.
   useEffect(() => {
-    if (!focusCaption || !tableShown) return;
+    if (!restoreActionFocus || documents.isPending || documents.isFetching || pastEnd) return;
     const timer = window.setTimeout(() => {
-      caption.current?.focus();
-      setFocusCaption(false);
+      (caption.current ?? pageTitleRef?.current)?.focus();
+      setRestoreActionFocus(false);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [focusCaption, tableShown]);
+  }, [documents.isFetching, documents.isPending, pageTitleRef, pastEnd, restoreActionFocus]);
 
   function askDelete(document: DocumentView, button: HTMLButtonElement): void {
     opener.current = button;
@@ -207,7 +207,7 @@ export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, on
   /** After a bulk action the bar is gone with the focus on it: the caption takes it. */
   function afterBulk(): void {
     setSelected(new Set());
-    setFocusCaption(true);
+    setRestoreActionFocus(true);
   }
 
   function toggleSelected(id: string, checked: boolean): void {
@@ -397,7 +397,7 @@ export function DatasetFiles({ dataset, limits, page, keywords, onPageChange, on
           onOpenChange={setConfirming}
           onSuccess={() => {
             deleted.current = true;
-            setFocusCaption(true);
+            setRestoreActionFocus(true);
           }}
           onCloseAutoFocus={restoreFocus}
         />

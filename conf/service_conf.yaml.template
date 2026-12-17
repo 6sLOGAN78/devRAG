@@ -135,6 +135,13 @@ deepdoc:
   docling_version: '${PDF_BACKEND_DOCLING_VERSION:-}'
   mineru_url: '${PDF_BACKEND_MINERU_URL:-}'
   mineru_version: '${PDF_BACKEND_MINERU_VERSION:-}'
+  tcadp_url: '${PDF_BACKEND_TCADP_URL:-}'
+  tcadp_version: '${PDF_BACKEND_TCADP_VERSION:-}'
+  tcadp_region: '${PDF_BACKEND_TCADP_REGION:-}'
+  somark_url: '${PDF_BACKEND_SOMARK_URL:-}'
+  somark_version: '${PDF_BACKEND_SOMARK_VERSION:-}'
+  opendataloader_url: '${PDF_BACKEND_OPENDATALOADER_URL:-}'
+  opendataloader_version: '${PDF_BACKEND_OPENDATALOADER_VERSION:-}'
 
 # Chat sessions and turns (plan 05-09).
 chat:

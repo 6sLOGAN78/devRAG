@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -252,9 +253,17 @@ def _dialog_indexed() -> set[tuple[str, ...]]:
         return {tuple(i.columns) for i in DB.get_indexes("dialog")}
 
 
-def test_migration_0003_adds_the_assistant_columns_to_an_old_database_and_is_idempotent(scratch):
+@pytest.fixture
+def assistant_migrations(tmp_path):
+    for number, name, _ in discover(DEFAULT_MIGRATIONS_DIR):
+        if number <= 3:
+            shutil.copyfile(DEFAULT_MIGRATIONS_DIR / name, tmp_path / name)
+    return tmp_path
+
+
+def test_migration_0003_adds_the_assistant_columns_to_an_old_database_and_is_idempotent(scratch, assistant_migrations):
     """An existing 0002 database gets ``created_by`` and ``permission`` with their indexes; a rerun of the body changes nothing."""
-    assert run_migrations(DB) == ["0001", "0002", "0003"]  # a fresh database: 0002 builds from the current models, 0003 then finds both columns
+    assert run_migrations(DB, assistant_migrations) == ["0001", "0002", "0003"]
     with DB.connection_context():
         DB.execute_sql("INSERT INTO dialog (id, tenant_id, llm_id, rerank_id, llm_setting, prompt_config, kb_ids, created_by, permission) VALUES ('d1', 't1', 'm', '', '{}', '{}', '[]', 'x', 'team')")
         DB.execute_sql("ALTER TABLE dialog DROP INDEX dialog_created_by, DROP INDEX dialog_permission")
@@ -262,7 +271,7 @@ def test_migration_0003_adds_the_assistant_columns_to_an_old_database_and_is_ide
         DB.execute_sql("UPDATE system_settings SET value = '0002' WHERE name = 'schema.version'")
     assert {"created_by", "permission"}.isdisjoint(_dialog_columns())
 
-    assert run_migrations(DB) == ["0003"]
+    assert run_migrations(DB, assistant_migrations) == ["0003"]
     assert {"created_by", "permission"} <= _dialog_columns()
     assert {("created_by",), ("permission",)} <= _dialog_indexed()
     with DB.connection_context():
@@ -274,7 +283,7 @@ def test_migration_0003_adds_the_assistant_columns_to_an_old_database_and_is_ide
     assert {(_s(n), _s(t), _s(null)) for n, t, null in shape} == {("created_by", "varchar(32)", "NO"), ("permission", "varchar(16)", "NO")}
 
     # The body again, as a crash between the ALTER and the version write would leave it.
-    migration = next(m for number, _, m in discover(DEFAULT_MIGRATIONS_DIR) if number == 3)
+    migration = next(m for number, _, m in discover(assistant_migrations) if number == 3)
     before = (_dialog_columns(), _dialog_indexed())
     with DB.connection_context():
         migration.upgrade(DB)
@@ -282,11 +291,11 @@ def test_migration_0003_adds_the_assistant_columns_to_an_old_database_and_is_ide
     assert (_dialog_columns(), _dialog_indexed()) == before
 
 
-def test_migration_0003_finishes_after_the_columns_were_added_but_not_the_indexes(scratch):
-    run_migrations(DB)
+def test_migration_0003_finishes_after_the_columns_were_added_but_not_the_indexes(scratch, assistant_migrations):
+    run_migrations(DB, assistant_migrations)
     with DB.connection_context():
         DB.execute_sql("ALTER TABLE dialog DROP INDEX dialog_permission")
         DB.execute_sql("UPDATE system_settings SET value = '0002' WHERE name = 'schema.version'")
     assert ("permission",) not in _dialog_indexed()
-    assert run_migrations(DB) == ["0003"]
+    assert run_migrations(DB, assistant_migrations) == ["0003"]
     assert ("permission",) in _dialog_indexed()
