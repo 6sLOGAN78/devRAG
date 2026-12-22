@@ -337,6 +337,27 @@ describe("ChoiceGroup options", () => {
     expect(screen.getByRole("radio", { name: /Naive/ })).not.toHaveAttribute("aria-describedby");
     expect(screen.getByRole("radio", { name: /Naive/ })).not.toBeDisabled();
   });
+  it("adds a caller's reason line to a disabled option's description", () => {
+    render(
+      <>
+        <ChoiceGroup
+          legend="Method"
+          name="m"
+          value="a"
+          onChange={() => {}}
+          options={[
+            { value: "a", title: "Naive", description: "Plain", describedBy: "unused-reason" },
+            { value: "b", title: "Paper", description: "Layout", disabled: true, badge: "Later", describedBy: "paper-reason" },
+          ]}
+        />
+        <p id="paper-reason">Share the datasets first.</p>
+      </>,
+    );
+    const radio = screen.getByRole("radio", { name: /Paper/ });
+    expect(radio.getAttribute("aria-describedby")).toBe(`${screen.getByText("Later").id} paper-reason`);
+    expect(radio).toHaveAccessibleDescription("Later Share the datasets first.");
+    expect(screen.getByRole("radio", { name: /Naive/ })).not.toHaveAttribute("aria-describedby");
+  });
 });
 
 describe("Sheet side", () => {

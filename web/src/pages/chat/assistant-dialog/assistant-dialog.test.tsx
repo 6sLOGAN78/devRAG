@@ -153,6 +153,14 @@ describe("AssistantDialog create and settings", () => {
     open(); await ready(); fireEvent.click(screen.getByRole("checkbox", { name: "Private handbook" }));
     expect(screen.getByTestId("assistant-visibility-team")).toBeDisabled(); expect(screen.getByTestId("assistant-share-reason")).toBeVisible();
   });
+  it("points the disabled Whole team radio at the reason line (UI-SPEC)", async () => {
+    open(); await ready(); fireEvent.click(screen.getByRole("checkbox", { name: "Private handbook" }));
+    const radio = screen.getByTestId("assistant-visibility-team"), reason = screen.getByTestId("assistant-share-reason");
+    expect(reason.id).not.toBe(""); expect(radio.getAttribute("aria-describedby")?.split(" ")).toContain(reason.id);
+    expect(radio).toHaveAccessibleDescription(expect.stringContaining("Remove the datasets that only you can see, or share them first."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Private handbook" }));
+    expect(radio).not.toBeDisabled(); expect(radio).not.toHaveAttribute("aria-describedby");
+  });
   it("disables private dataset rows after Whole team is chosen", async () => {
     open(); await ready(); fireEvent.click(screen.getByTestId("assistant-visibility-team")); expect(screen.getByRole("checkbox", { name: "Private handbook" })).toBeDisabled();
   });
