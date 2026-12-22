@@ -8,6 +8,9 @@ from typing import Callable, Mapping, Sequence
 
 # The one marker definition shared by normalisation, validation and history stripping.
 MARKER = re.compile(r"##(\d+)\$\$")
+# More significant digits than any context can hold. Longer runs are out of range, and int() is never called on them:
+# Python refuses to convert more than 4300 digits (audit R1 M-01).
+_MAX_INDEX_DIGITS = 6
 
 
 @dataclass(frozen=True)
@@ -41,18 +44,24 @@ def _segments(text: str) -> list[tuple[bool, str]]:
     return parts
 
 
+def _index(digits: str) -> int | None:
+    """The marker number, or None when it has too many significant digits to be a chunk index."""
+    significant = digits.lstrip("0") or "0"
+    return int(significant) if len(significant) <= _MAX_INDEX_DIGITS else None
+
+
 def canonicalise(text: str, chunk_count: int) -> str:
     """Normalise model variants and drop impossible markers outside code."""
     count = max(0, chunk_count)
 
     def normalise_prose(prose: str) -> str:
         def marker(match: re.Match[str]) -> str:
-            number = int(match.group(1))
-            return f"##{number}$$" if number < count else ""
+            number = _index(match.group(1))
+            return f"##{number}$$" if number is not None and number < count else ""
 
         def bracket(match: re.Match[str]) -> str:
-            number = int(match.group(2))
-            if number < count:
+            number = _index(match.group(2))
+            if number is not None and number < count:
                 return f"##{number}$$"
             return "" if match.group(1) else match.group(0)
 
@@ -71,8 +80,8 @@ def valid_indices(text: str, chunk_count: int) -> list[int]:
         if code:
             continue
         for match in MARKER.finditer(part):
-            number = int(match.group(1))
-            if 0 <= number < chunk_count and number not in seen:
+            number = _index(match.group(1))
+            if number is not None and 0 <= number < chunk_count and number not in seen:
                 seen.add(number)
                 result.append(number)
     return result
