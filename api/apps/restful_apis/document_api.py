@@ -152,6 +152,7 @@ class DocumentDetailView(DocumentRowView):
     asr_model: str = ""
     audio_language: str | None = None
     image_model: str = ""
+    office_image_model: str = ""
     ocr_model: str = ""
     picture_ocr_only: bool = False
     auto_keywords: int = 0
@@ -179,6 +180,7 @@ class ChunkingValues(BaseModel):
     asr_model: Any = None
     audio_language: Any = None
     image_model: Any = None
+    office_image_model: Any = None
     ocr_model: Any = None
     picture_ocr_only: Any = None
     auto_keywords: Any = None

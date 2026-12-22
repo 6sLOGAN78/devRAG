@@ -4,7 +4,7 @@
 # any other project name is refused before Docker is invoked (B-05). No prune, image removal or cache
 # commands exist in this script. Readiness is delegated to wait_stack.sh (no sleeps here).
 # --runs must be a positive integer (exit 2 before Docker). A foreign same-name project is refused before stop.
-# Usage: clean_room.sh [--runs N] [--no-record]
+# Usage after approval for all live tiers: ALLOW_PAID_WEB_TESTS=1 clean_room.sh [--runs N] [--no-record]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,6 +33,11 @@ done
 
 if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ ]]; then
   echo "--runs must be a positive integer, got '$RUNS'" >&2
+  exit 2
+fi
+
+if [ "${ALLOW_PAID_WEB_TESTS:-0}" != "1" ]; then
+  echo "Full clean-room runs include paid provider tests. Set ALLOW_PAID_WEB_TESTS=1 only after approval." >&2
   exit 2
 fi
 

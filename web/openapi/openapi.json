@@ -430,6 +430,10 @@
             "default": null,
             "title": "Ocr Model"
           },
+          "office_image_model": {
+            "default": null,
+            "title": "Office Image Model"
+          },
           "overlapped_percent": {
             "default": null,
             "title": "Overlapped Percent"
@@ -970,6 +974,11 @@
           "ocr_model": {
             "default": "",
             "title": "Ocr Model",
+            "type": "string"
+          },
+          "office_image_model": {
+            "default": "",
+            "title": "Office Image Model",
             "type": "string"
           },
           "overlapped_percent": {

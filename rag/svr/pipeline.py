@@ -134,6 +134,17 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
     def text_blocks(blocks):
         # Assets are normalized remotely already; persist once and substitute opaque ids before chunking.
         materialized = list(blocks)
+        # Enforce the occurrence budget before sending any pixels to a provider.
+        asset_count = len(assets)
+        asset_bytes = sum(len(asset.content) for asset in assets)
+        for block in materialized:
+            control.check()
+            asset_count += len(block.assets)
+            asset_bytes += sum(len(asset.content) for asset in block.assets)
+            if asset_count > 128 or asset_bytes > 24 * 1024 * 1024:
+                from rag.parsers.errors import FileTooLarge
+
+                raise FileTooLarge()
         if spec.name == "pdf" and ctx.parser_config.get("layout_recognize") == "figure":
             from api.db.services.tenant_model_service import get_defaults
             from rag.parsers.backends.figure import caption_figures
@@ -146,6 +157,13 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
                 return deps.embedder.describe_image(image, model_id, ctx, control, figure_context=context)
 
             materialized = caption_figures(materialized, describe, control.check)
+        if spec.name in {"docx", "pptx"} and ctx.parser_config.get("office_image_model"):
+            from rag.parsers.backends.figure import caption_office_figures
+
+            def describe_office(image: bytes, context: str) -> str:
+                return deps.embedder.describe_image(image, ctx.parser_config["office_image_model"], ctx, control, figure_context=context)
+
+            materialized = caption_office_figures(materialized, describe_office, control.check)
         if spec.name == "image" and not ctx.parser_config.get("picture_ocr_only",False):
             from api.db.services.tenant_model_service import get_defaults
             model_id = ctx.parser_config.get("image_model") or get_defaults(ctx.tenant_id).vision
@@ -159,10 +177,6 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
         for block in materialized:
             control.check()
             assets.extend(block.assets)
-            if len(assets) > 128 or sum(len(asset.content) for asset in assets) > 24 * 1024 * 1024:
-                from rag.parsers.errors import FileTooLarge
-
-                raise FileTooLarge()
         unique = {(a.kind, a.sha256): a for a in assets}
         with deps.limiters.minio_limiter:
             ids = document_asset_service.persist_assets(deps.settings, ctx, generation, list(unique.values()), control, storage=deps.storage)

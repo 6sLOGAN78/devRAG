@@ -30,6 +30,7 @@ export interface ParseConfigurationProps {
   presentation?: boolean;
   table?: boolean;
   picture?: boolean;
+  officeFigures?: boolean;
   audio?: boolean;
   email?: boolean;
   resume?: boolean;
@@ -40,14 +41,15 @@ export interface ParseConfigurationProps {
   onEdit?: (field: ParseConfigField) => void;
 }
 
-function ImageModelField({ control, disabled }: { control: Control<ChunkFormInput>; disabled: boolean }) {
+function ImageModelField({ control, disabled, office = false }: { control: Control<ChunkFormInput>; disabled: boolean; office?: boolean }) {
   const { t } = useTranslation();
   const models = useModelsRequest("vision");
-  return <FormField control={control} name="imageModel" render={({ field }) => (
+  return <FormField control={control} name={office ? "officeImageModel" : "imageModel"} render={({ field }) => (
     <FormItem>
-      <FormLabel>{t("datasets.chunking.imageModel")}</FormLabel>
-      <FormControl><LlmSelect type="vision" data-testid="field-image-model" models={models.data ?? []}
+      <FormLabel>{t(office ? "datasets.chunking.officeImageModel" : "datasets.chunking.imageModel")}</FormLabel>
+      <FormControl><LlmSelect type="vision" data-testid={office ? "field-office-image-model" : "field-image-model"} models={models.data ?? []}
         value={field.value ?? ""} onChange={field.onChange} disabled={disabled} /></FormControl>
+      {office ? <FormDescription>{t("datasets.chunking.officeImageModelHelp")}</FormDescription> : null}
     </FormItem>
   )} />;
 }
@@ -99,7 +101,7 @@ function AudioFields({control,disabled}:{control:Control<ChunkFormInput>;disable
  * The settings of the General method: chunk size, delimiters and overlap, then the read-only "Not available yet" rows.
  * The delimiter field shows and takes `\n` and `\t` as typed text; the schema turns them into real characters.
  */
-export function ParseConfiguration({ control, availableBackends = [], ocrModels = [], disabled = false, wholeDocument = false, questionAnswer = false, book = false, paper = false, laws = false, presentation = false, table = false, picture = false, audio = false, email = false, resume = false, tag = false, answers = {}, onEdit }: ParseConfigurationProps) {
+export function ParseConfiguration({ control, availableBackends = [], ocrModels = [], disabled = false, wholeDocument = false, questionAnswer = false, book = false, paper = false, laws = false, presentation = false, table = false, picture = false, officeFigures = false, audio = false, email = false, resume = false, tag = false, answers = {}, onEdit }: ParseConfigurationProps) {
   const { t } = useTranslation();
   const layout = useWatch({ control, name: "layoutRecognize" });
   const ocrBackends = (Object.keys(OCR_BACKENDS) as OcrBackend[]).filter((name) => ocrModels.some((model) => model.type === "ocr" && model.provider === OCR_BACKENDS[name]));
@@ -141,6 +143,7 @@ export function ParseConfiguration({ control, availableBackends = [], ocrModels 
       )} />
       {isOcrBackend(layout) ? <OcrFields control={control} disabled={disabled} backend={layout} models={ocrModels}/> : null}
       {layout === "figure" && !picture ? <ImageModelField control={control} disabled={disabled} /> : null}
+      {officeFigures ? <ImageModelField control={control} disabled={disabled} office /> : null}
       <FormField control={control} name="pageRanges" render={({ field }) => (
         <FormItem>
           <FormLabel>{t("datasets.chunking.field.pages")}</FormLabel>

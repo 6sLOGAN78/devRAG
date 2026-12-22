@@ -128,6 +128,16 @@ def test_provider_probe_accepts_same_name_chat_vision_with_real_multimodal_call(
     assert len(requests) == 2
     assert isinstance(requests[1].body["messages"][-1]["content"], list)
 
+    import base64
+    import io
+    from PIL import Image
+
+    parts = requests[1].body["messages"][-1]["content"]
+    encoded = next(part["image_url"]["url"] for part in parts if part["type"] == "image_url")
+    with Image.open(io.BytesIO(base64.b64decode(encoded.split(",", 1)[1], validate=True))) as sample:
+        sample.load()
+        assert sample.width >= 32 and sample.height >= 32
+
 
 def test_real_ocr_only_picture_uses_native_text_and_no_vision_request(world, fake, repo_root):
     from dataclasses import replace

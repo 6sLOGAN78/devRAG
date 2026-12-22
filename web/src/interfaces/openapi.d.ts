@@ -1001,6 +1001,11 @@ export interface components {
              */
             ocr_model: unknown;
             /**
+             * Office Image Model
+             * @default null
+             */
+            office_image_model: unknown;
+            /**
              * Overlapped Percent
              * @default null
              */
@@ -1245,6 +1250,11 @@ export interface components {
              * @default
              */
             ocr_model: string;
+            /**
+             * Office Image Model
+             * @default
+             */
+            office_image_model: string;
             /** Overlapped Percent */
             overlapped_percent: number;
             /** Pages */
