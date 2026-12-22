@@ -1,9 +1,11 @@
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ReferenceChunk } from "@/services/chat-service";
 import { CitationPill } from "./citation-pill";
 import { CodeBlock } from "./code-block";
-import { holdBackTail, linkMarkers } from "./citations";
+import { holdBackTail, remarkCitations } from "./citations";
+
+type PluggableList = NonNullable<Options["remarkPlugins"]>;
 
 interface Props {
   text: string;
@@ -22,12 +24,15 @@ function imageName(src: string): string {
 }
 export function MessageMarkdown({ text, chunks, streaming = false, openIndex = null, onOpenSource }: Props) {
   const references = new Map((chunks ?? []).map((chunk) => [chunk.index, chunk]));
-  const answer = linkMarkers(holdBackTail(text, streaming).shown, new Set(references.keys()));
+  const answer = holdBackTail(text, streaming).shown;
+  const remarkPlugins: PluggableList = [remarkGfm, [remarkCitations, { known: new Set(references.keys()) }]];
   const heading = "mb-2 mt-2 text-base font-semibold";
   const components: Components = {
+    cite({ node }) {
+      const chunk = references.get(Number(node?.properties?.dataCiteIndex));
+      return chunk ? <CitationPill chunk={chunk} open={openIndex === chunk.index} onOpenSource={onOpenSource} /> : null;
+    },
     a({ href = "", children }) {
-      const match = /^#cite-(\d+)$/.exec(href), chunk = match ? references.get(Number(match[1])) : undefined;
-      if (match) return chunk ? <CitationPill chunk={chunk} open={openIndex === chunk.index} onOpenSource={onOpenSource} /> : null;
       return externalLink(href) ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">{children}</a> : <>{children}</>;
     },
     img({ alt, src }) { return <>{alt || imageName(src ?? "")}</>; },
@@ -47,5 +52,5 @@ export function MessageMarkdown({ text, chunks, streaming = false, openIndex = n
     ol({ children }) { return <ol className="mb-2 list-decimal pl-6">{children}</ol>; },
     blockquote({ children }) { return <blockquote className="my-2 border-l-2 pl-4 text-muted-foreground">{children}</blockquote>; },
   };
-  return <div className="min-w-0 break-words text-base leading-relaxed"><ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{answer}</ReactMarkdown></div>;
+  return <div className="min-w-0 break-words text-base leading-relaxed"><ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{answer}</ReactMarkdown></div>;
 }

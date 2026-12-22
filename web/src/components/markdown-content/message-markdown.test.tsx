@@ -88,5 +88,13 @@ describe("safe answer Markdown", () => {
     expect(container.querySelector("code")?.textContent).toBe("##0$$");
     expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["3"]);
   });
+  it.each(["``literal ` ##0$$``", "```txt\n##0$$\n```", "~~~\n##0$$\n~~~", "```\n##0$$"])("leaves markers inside parsed code untouched: %s", (value) => {
+    const { container } = show(value); expect(container.textContent).toContain("##0$$"); expect(screen.queryByTestId("cite-pill")).toBeNull();
+  });
+  it("links prose after a closed fence", () => {
+    const { container } = show("```\n##0$$\n```\nanswer##3$$"); expect(container.querySelector("pre")?.textContent).toContain("##0$$");
+    expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["3"]);
+  });
+  it("renders adjacent markers as adjacent pills", () => { show("##0$$##3$$"); expect(screen.getAllByTestId("cite-pill").map((pill) => pill.textContent)).toEqual(["1", "4"]); });
   it("does not hold partial markers after the final frame", () => { const { container } = show("answer ##3$", { streaming: false }); expect(container.textContent).toContain("##3$"); });
 });
