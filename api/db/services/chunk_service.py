@@ -183,7 +183,8 @@ def list_chunks(
         if not tokens:
             return {"items": [], "total": 0, "page_sizes": {}}  # punctuation only: nothing can match, and nothing is an error
         match.append(MatchTextExpr(["content_ltks"], " ".join(tokens), size, {"minimum_should_match": "100%"}))
-    condition: dict[str, Any] = {"doc_id": [doc.id]}
+    # RAPTOR summaries span every source document of their generation; they are not this document's chunks (audit R3 CR-03).
+    condition: dict[str, Any] = {"doc_id": [doc.id], "must_not": {"origin_kwd": "raptor"}}
     if available is not None:
         condition["available_int"] = [available]
     order = OrderByExpr().asc("order_int").asc("create_timestamp_flt")

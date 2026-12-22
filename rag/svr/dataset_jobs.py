@@ -2,27 +2,32 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 from dataclasses import replace
 
 from api.db.database import DB, transaction
 from api.db.models import DatasetJob, Document, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
-from api.db.services import dataset_job_service, document_metadata_service, knowledgebase_service as datasets, task_service, tenant_model_service
+from api.db.services import dataset_job_service, document_metadata_service, task_service, tenant_model_service
+from api.db.services import knowledgebase_service as datasets
 from api.db.services.knowledgebase_service import embedding_dimensions
 from api.db.services.task_service import TaskContext
-from common.doc_store.doc_store_base import OrderByExpr, index_name, vector_field
+from common.doc_store.doc_store_base import DocStoreError, OrderByExpr, index_name, vector_field
 from rag.advanced_rag.raptor import Leaf, RaptorError, build_hierarchy
 from rag.nlp.token_count import count_tokens
+from rag.nlp.tokenizer import tokenize
 from rag.parsers.deepdoc_client import DeepDocClient
 from rag.svr.chunk_doc import manual_row
-from rag.nlp.tokenizer import tokenize
 from rag.svr.control import TaskCancelled, TaskControl
 from rag.svr.embedding import release_database_connection
 from rag.svr.enrichment import ENRICHMENT_BATCH, MAX_ENRICHED_CHUNKS, EnrichedFeatures, parse_generated_metadata
 from rag.svr.failure import TaskFailure
 from rag.svr.pipeline import PipelineDeps, PipelineResult
 from rag.utils.storage_base import StorageError
+
+logger = logging.getLogger(__name__)
+_DELETE_BATCH = 500
 
 
 def _current(child: dataset_job_service.DatasetChild, control: TaskControl) -> None:
@@ -138,6 +143,31 @@ def run_refresh(child: dataset_job_service.DatasetChild, control: TaskControl, d
     return PipelineResult(tuple(row["id"] for row in rows), len(rows), 0, 0, 0)
 
 
+def _earlier_raptor_jobs(child: dataset_job_service.DatasetChild) -> list[str]:
+    """Every other RAPTOR job of the dataset; only one dataset job runs at a time, so these are all superseded."""
+    with DB.connection_context():
+        return [job.id for job in DatasetJob.select(DatasetJob.id).where(
+            (DatasetJob.kb_id == child.dataset_id) & (DatasetJob.job_type == "raptor") & (DatasetJob.id != child.job_id))]
+
+
+def _drop_earlier_generations(store, name: str, child: dataset_job_service.DatasetChild) -> None:
+    """Remove the summary rows of superseded generations once this one is published; a refused delete fails the run."""
+    earlier = _earlier_raptor_jobs(child)
+    for start in range(0, len(earlier), _DELETE_BATCH):
+        try:
+            store.delete({"origin_kwd": "raptor", "raptor_job_id_kwd": earlier[start:start + _DELETE_BATCH]}, name, child.dataset_id)
+        except DocStoreError:
+            raise TaskFailure("index", "index_unavailable") from None
+
+
+def _drop_rows(store, name: str, child: dataset_job_service.DatasetChild, ids: list[str]) -> None:
+    """Best effort on a path that is already failing: the rows stay hidden by the read-time gate if this delete fails."""
+    try:
+        store.delete({"id": ids, "raptor_job_id_kwd": child.job_id}, name, child.dataset_id)
+    except DocStoreError:
+        logger.warning("unpublished RAPTOR rows could not be removed", extra={"job": child.job_id, "rows": len(ids)})
+
+
 def run_raptor(child: dataset_job_service.DatasetChild, control: TaskControl, deps: PipelineDeps) -> PipelineResult:
     """Build one complete, source-bound generation from existing indexed leaves."""
     _current(child, control)
@@ -197,14 +227,20 @@ def run_raptor(child: dataset_job_service.DatasetChild, control: TaskControl, de
 
     with datasets._named_lock(datasets.upload_lock_name(child.dataset_id), 10, "another dataset change is running"):
         _current(child, control)
-        if store.insert(rows, name, child.dataset_id):
-            raise TaskFailure("index", "index_unavailable")
         try:
-            persist_raptor_artifact(deps.settings, child, rows, [leaf.chunk_id for leaf in leaves])
-        except StorageError:
-            raise TaskFailure("index", "storage_unavailable") from None
-        except ValueError:
-            raise TaskFailure("index", "file_too_large") from None
-        _current(child, control)
+            if store.insert(rows, name, child.dataset_id):
+                raise TaskFailure("index", "index_unavailable")
+            try:
+                persist_raptor_artifact(deps.settings, child, rows, [leaf.chunk_id for leaf in leaves])
+            except StorageError:
+                raise TaskFailure("index", "storage_unavailable") from None
+            except ValueError:
+                raise TaskFailure("index", "file_too_large") from None
+            _current(child, control)
+            _drop_earlier_generations(store, name, child)
+        except BaseException:
+            # An unpublished generation leaves no summary text behind (audit R3 CR-03).
+            _drop_rows(store, name, child, [row["id"] for row in rows])
+            raise
     deps.embedder.forget(child.task_id)
     return PipelineResult(tuple(row["id"] for row in rows), len(rows), 0, 0, 0)
