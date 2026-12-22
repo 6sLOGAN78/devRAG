@@ -6,12 +6,14 @@ guard refuses before the expensive load is reached; none of them allocates the m
 
 from __future__ import annotations
 
+import base64
 import io
+import os
 import zipfile
 
 import pytest
 
-from rag.parsers.errors import FileTooLarge
+from rag.parsers.errors import ArchiveLimitsExceeded, FileTooLarge
 from rag.parsers.types import ParseReport, SourceFile
 
 pytestmark = pytest.mark.unit
@@ -63,3 +65,52 @@ def test_xlsx_table_method_still_reads_a_small_merged_header(tmp_path):
     _workbook_with_merge(path, "A1:B1")
     blocks = list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True))
     assert blocks and "Lighthouse" in blocks[0].text
+
+
+# ---------------------------------------------------------------- CR-02: EPUB XML node cap enforced during the parse
+
+
+def test_epub_xml_node_cap_is_enforced_while_parsing_not_after_building_the_tree(monkeypatch):
+    from rag.parsers import epub_archive
+
+    def full_tree(*args, **kwargs):
+        raise AssertionError("the whole tree was built before the node cap was checked")
+
+    monkeypatch.setattr(epub_archive.etree, "fromstring", full_tree)
+    monkeypatch.setattr(epub_archive.etree, "XML", full_tree)
+    data = b"<r>" + b"<a/>" * (epub_archive.MAX_NODES + 10) + b"</r>"
+    with pytest.raises(ArchiveLimitsExceeded):
+        epub_archive.xml(data)
+
+
+def test_epub_xml_member_over_the_byte_cap_is_refused_before_it_is_parsed(monkeypatch):
+    from rag.parsers import epub_archive
+
+    def parsed(*args, **kwargs):
+        raise AssertionError("an oversized XML member reached the parser")
+
+    monkeypatch.setattr(epub_archive.etree, "iterparse", parsed)
+    monkeypatch.setattr(epub_archive.etree, "fromstring", parsed)
+    with pytest.raises(ArchiveLimitsExceeded):
+        epub_archive.xml(b"<r>" + b"x" * epub_archive.MAX_XML_BYTES + b"</r>")
+
+
+def test_epub_archive_refuses_an_oversized_xml_member_without_reading_it(tmp_path, monkeypatch):
+    from rag.parsers import epub_archive
+
+    path = tmp_path / "big.epub"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("mimetype", "application/epub+zip")
+        # Random text keeps the member under the 200:1 ratio cap, so only the per-member XML byte cap can refuse it.
+        z.writestr("OPS/unused.xml", b"<r>" + base64.b64encode(os.urandom(epub_archive.MAX_XML_BYTES * 3 // 4 + 3)) + b"</r>")
+    with zipfile.ZipFile(path) as z:
+        monkeypatch.setattr(z, "read", lambda *a, **k: (_ for _ in ()).throw(AssertionError("oversized member was read whole")))
+        with pytest.raises(ArchiveLimitsExceeded):
+            epub_archive.check_archive(z)
+
+
+def test_epub_xml_still_returns_the_parsed_root():
+    from rag.parsers import epub_archive
+
+    root = epub_archive.xml(b'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Lighthouse 52</p></body></html>')
+    assert root.tag == "{http://www.w3.org/1999/xhtml}html" and "".join(root.itertext()) == "Lighthouse 52"

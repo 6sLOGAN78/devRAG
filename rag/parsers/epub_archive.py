@@ -14,6 +14,8 @@ from rag.parsers.limits import _scan_member
 
 MAX_DEPTH = 64
 MAX_NODES = 100000
+# Per XML member, checked before parsing (audit R2 CR-02). Real chapters, packages and navigation files are far smaller.
+MAX_XML_BYTES = 16 * 2**20
 
 
 def member_path(name: str) -> str:
@@ -37,19 +39,24 @@ def resolve(base: str, href: str) -> str:
 
 
 def xml(data: bytes):
+    """Parse one bounded member. Depth and node count are checked on every start event, so the tree never grows past the caps."""
+    if len(data) > MAX_XML_BYTES:
+        raise ArchiveLimitsExceeded()
     _scan_member(io.BytesIO(data))
     try:
-        parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True, recover=False, huge_tree=False)
-        root = etree.fromstring(data, parser)
-        stack = [(root, 1)]
-        nodes = 0
-        while stack:
-            node, depth = stack.pop()
+        events = etree.iterparse(io.BytesIO(data), events=("start", "end", "comment", "pi"), resolve_entities=False, load_dtd=False,
+                                 no_network=True, recover=False, huge_tree=False, remove_comments=False)
+        depth = nodes = 0
+        for event, _ in events:
+            if event == "end":
+                depth -= 1
+                continue
             nodes += 1
+            if event == "start":
+                depth += 1
             if depth > MAX_DEPTH or nodes > MAX_NODES:
                 raise ArchiveLimitsExceeded()
-            stack.extend((child, depth + 1) for child in node)
-        return root
+        return events.root
     except (etree.XMLSyntaxError, ValueError):
         raise FileDamaged() from None
 
@@ -73,5 +80,7 @@ def check_archive(zf) -> dict[str, str]:
         with zf.open(info) as handle:
             _scan_member(handle)
         if info.filename.lower().endswith((".xml", ".opf", ".ncx", ".xhtml")):
+            if info.file_size > MAX_XML_BYTES:
+                raise ArchiveLimitsExceeded()
             xml(zf.read(info))
     return members
