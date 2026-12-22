@@ -297,7 +297,8 @@ class ESConnection(DocStoreConnection):
         script = {"lang": "painless", "source": UPDATE_SCRIPT, "params": {"fields": new_value}}
         with _guard("update"):
             body = self._client.update_by_query(index=index, query=query, script=script, refresh=True, conflicts="proceed").body
-        return not body.get("failures")
+        # With conflicts="proceed" a row changed by a concurrent writer is skipped and only counted (audit R3 WR-01).
+        return not body.get("failures") and not body.get("version_conflicts")
 
     def stats(self, condition: dict, index_name: str, dataset_id: str, sum_field: str | None = None) -> StatsResult:
         index = validate_single_index(index_name)
