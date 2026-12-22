@@ -571,7 +571,8 @@ def _remove_rows(dataset_id: str, wanted: list[str]) -> list[str]:
                 if len(locked) != len(wanted) or any(doc.kb_id != dataset_id for doc in locked):
                     raise _not_found()  # a concurrent delete got there first: nothing is changed
                 freed = file_service.release_files(wanted)
-                DatasetJob.update(status="cancelled").where((DatasetJob.kb_id == dataset_id) &
+                stamp = current_timestamp_ms()
+                DatasetJob.update(status="cancelled", update_time=stamp, update_date=timestamp_to_date(stamp)).where((DatasetJob.kb_id == dataset_id) &
                     (DatasetJob.job_type == "raptor") & (DatasetJob.status == "running")).execute()
                 derived = list(DocumentAsset.select(DocumentAsset.object_key).where(
                     (DocumentAsset.kb_id == dataset_id) & (DocumentAsset.kind == "raptor")))
