@@ -91,7 +91,10 @@ def test_valkey_keeps_stream_entries() -> None:
 
 def test_memory_limit_and_unprivileged_process() -> None:
     cid = _only_one()
-    assert _inspect(cid, "{{.HostConfig.Memory}}") == str(384 * 1024 * 1024), "dev cap set in 04-35 from the measured peak (R-188)"
+    # 384m by default (R-188); docker/.env may raise it for mixed Phase 6 workloads (R-264).
+    limit = ENV.get("DEV_EXECUTOR_MEM_LIMIT") or "384m"
+    assert limit.endswith("m") and int(limit[:-1]) >= 384, limit
+    assert _inspect(cid, "{{.HostConfig.Memory}}") == str(int(limit[:-1]) * 1024 * 1024), "the container does not carry the configured cap"
     # `docker exec` starts as root; the executor process itself must be the unprivileged one (setpriv in the entrypoint).
     lines = _run([DOCKER, "top", cid]).stdout.splitlines()[1:]
     users = [line.split(None, 7) for line in lines]
