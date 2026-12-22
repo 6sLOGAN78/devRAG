@@ -44,7 +44,9 @@ def caption_figures(blocks: list[ParsedBlock], describe: Callable[[bytes, str], 
             captions[image.sha256] = _plain_caption(describe, image.content, context)
         caption = captions[image.sha256]
         result.append(replace(block, text=caption, kind="image", assets=(replace(image, caption=caption),)))
-    if not captions:
+    # A 12-page task range with no figure is ordinary for a layout backend: keep its text (audit R2 CR-05). Only a range that has
+    # neither a caption nor any text is unreadable.
+    if not captions and not any(block.text.strip() for block in result):
         raise NoReadableText()
     return result
 

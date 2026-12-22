@@ -259,3 +259,27 @@ def test_epub_oversized_spine_member_with_a_non_xml_name_is_refused(repo_root, t
             z.writestr(name, value)
     with pytest.raises(ArchiveLimitsExceeded):
         _parse_epub(path)
+
+
+# ---------------------------------------------------------------- CR-05: figure layout on a page range without figures
+
+
+def test_figure_layout_task_with_text_but_no_figures_returns_the_text_unchanged():
+    from rag.parsers.backends.figure import caption_figures
+    from rag.parsers.types import PageBox, ParsedBlock
+
+    sizes = {13: (200.0, 300.0)}
+    blocks = [ParsedBlock("Chapter two: the harbor wall is 52 metres long.", boxes=(PageBox(13, 20, 20, 180, 40),), page_sizes=sizes),
+              ParsedBlock("Owner 73 keeps the light.", boxes=(PageBox(13, 20, 50, 180, 70),), page_sizes=sizes)]
+    calls = []
+    result = caption_figures(blocks, lambda *args: calls.append(args) or "never", lambda: None)
+    assert result == blocks and calls == []
+
+
+def test_figure_layout_task_with_neither_text_nor_figures_is_still_no_readable_text():
+    from rag.parsers.backends.figure import caption_figures
+    from rag.parsers.errors import NoReadableText
+    from rag.parsers.types import ParsedBlock
+
+    with pytest.raises(NoReadableText):
+        caption_figures([ParsedBlock("   ")], lambda *args: "never", lambda: None)
