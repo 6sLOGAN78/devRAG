@@ -79,6 +79,17 @@ describe("Chunking method dialog, document mode (UI-13, UI-14)", () => {
     expect(within(dialog).getByTestId("field-chunk-size")).toHaveValue(256);
     expect(within(dialog).getByTestId("field-delimiters")).toHaveValue("\\n!?;。；！？");
     expect(within(dialog).getByTestId("field-overlap")).toHaveValue(10);
+    expect(within(dialog).queryByTestId("field-office-image-model")).toBeNull();
+  });
+
+  it.each(["report.DOCX", "slides.pptx"])("keeps captions off when editing the chunk size of %s", async (name) => {
+    server.documents[DATASET_ID] = [documentRow(1, { name })];
+    const { dialog, user } = await openFirst();
+    expect(within(dialog).getByTestId("field-office-image-model")).toHaveValue("");
+    await replace(user, within(dialog).getByTestId("field-chunk-size"), "300");
+    await user.click(within(dialog).getByTestId("chunk-method-submit"));
+    await waitFor(() => expect(sent(detailUrl(1), "PATCH")).toHaveLength(1));
+    expect(JSON.stringify(sent(detailUrl(1), "PATCH")[0])).not.toContain("image_model");
   });
 
   it("lists all fourteen implemented methods in documentation order", async () => {

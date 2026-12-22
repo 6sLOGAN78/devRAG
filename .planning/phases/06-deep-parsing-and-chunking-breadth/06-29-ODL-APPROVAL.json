@@ -1,0 +1,12 @@
+{
+  "status": "approved_for_one_isolated_local_pdf_test",
+  "decision_source": "user",
+  "human_response": "Approve this exact local test and downloads",
+  "recorded_utc": "2026-12-20T06:03:00.593185+00:00",
+  "scope": "120 CPU wheels and five Heron/TableFormer files, no paid calls, retain at least 6 GiB disk free. Stop on mismatch or missing resources.",
+  "sha256": {
+    "CPU-CANDIDATE.txt": "c5a1eaee8c1895e4e77a915e0113af7fde8b7f58fa51ddaf6ecdaff117f9dc0a",
+    "MODEL-EVIDENCE.json": "d46271737dd9b43ad45de1713ae3883419d2bc9453981f51938c836990a27639",
+    "PACKAGE-EVIDENCE.json": "f754dedadd4e44c804475f74e8f6e91912abd5dc77fb82eeae9bebc673a5c6ce"
+  }
+}

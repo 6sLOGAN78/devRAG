@@ -1,0 +1,54 @@
+{
+  "status": "metadata_only_pending_review",
+  "models": [
+    {
+      "repo": "docling-project/docling-layout-heron",
+      "revision": "8f39ad3c0b4c58e9c2d2c84a38465abf757272d8",
+      "license_label": "apache-2.0",
+      "files": [
+        {
+          "rfilename": "config.json",
+          "blobId": "98434d37ace2399b824d685b0795ab7a68e53dd2",
+          "size": 3268
+        },
+        {
+          "rfilename": "model.safetensors",
+          "blobId": "fdbf7f57ab84ba924eab94530c6cabb0a5d83a5e",
+          "size": 171658996,
+          "lfs": {
+            "sha256": "00333a43451945aaf89db8ca9c0a17e75d1537c17db60fdb91aa95f4c7929e0c",
+            "size": 171658996,
+            "pointerSize": 134
+          }
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "blobId": "fcdff16b42e5ebc51d28f59184490c6eff91a88b",
+          "size": 444
+        }
+      ]
+    },
+    {
+      "repo": "docling-project/docling-models",
+      "revision": "fc0f2d45e2218ea24bce5045f58a389aed16dc23",
+      "license_label": "cdla-permissive-2.0",
+      "files": [
+        {
+          "rfilename": "model_artifacts/tableformer/accurate/tableformer_accurate.safetensors",
+          "blobId": "fd1dc0d8a2abf0cf9f5a3b4318ba3a20d5bd37df",
+          "size": 212758388,
+          "lfs": {
+            "sha256": "2a7d6c924b3cd12fb99a09280ca9c33a89c5d60b93253617d2e088c1a40374d9",
+            "size": 212758388,
+            "pointerSize": 134
+          }
+        },
+        {
+          "rfilename": "model_artifacts/tableformer/accurate/tm_config.json",
+          "blobId": "5036aa114b9393f607440cb0f6cc54229b5b30e1",
+          "size": 7060
+        }
+      ]
+    }
+  ]
+}

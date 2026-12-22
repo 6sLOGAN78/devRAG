@@ -88,18 +88,23 @@ describe("parse configuration schema", () => {
 
 const ocrModel = (name: string, provider: string) => ({ id: `${name}@${provider}`, name, provider, type: "ocr", dimension: null, maxTokens: 8192, instance: "default", usedTokens: 0 });
 
-function Probe({ initial = VALID, availableBackends = [], ocrModels = [] }: { initial?: ChunkFormInput; availableBackends?: Parameters<typeof ParseConfiguration>[0]["availableBackends"]; ocrModels?: ReturnType<typeof ocrModel>[] }) {
+function Probe({ initial = VALID, availableBackends = [], ocrModels = [], officeFigures = false }: { initial?: ChunkFormInput; availableBackends?: Parameters<typeof ParseConfiguration>[0]["availableBackends"]; ocrModels?: ReturnType<typeof ocrModel>[]; officeFigures?: boolean }) {
   const form = useForm<ChunkFormInput>({ resolver: zodResolver(chunkFormSchema, undefined, { raw: true }), defaultValues: initial });
   return (
     <Form {...form}>
       <form>
-        <ParseConfiguration control={form.control} availableBackends={availableBackends} ocrModels={ocrModels} />
+        <ParseConfiguration control={form.control} availableBackends={availableBackends} ocrModels={ocrModels} officeFigures={officeFigures} />
       </form>
     </Form>
   );
 }
 
 describe("ParseConfiguration", () => {
+  it("offers an optional caption model for Office documents", () => {
+    render(<Probe officeFigures />);
+    expect(screen.getByTestId("field-office-image-model")).toHaveValue("");
+    expect(screen.getByText(/Leave it unset to extract images without generating captions/)).toBeInTheDocument();
+  });
   it("offers one-based PDF page selection and validates ranges", async () => {
     render(<Probe />);
     expect(screen.getByLabelText("PDF pages")).toBeInTheDocument();

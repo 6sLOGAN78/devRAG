@@ -1,7 +1,9 @@
 """DeepDoc runtime and OpenDataLoader adapter integration with local source PDFs."""
 
 import base64
+import hashlib
 import io
+import json
 
 import httpx
 import pytest
@@ -16,6 +18,46 @@ from rag.parsers.types import PageBox, ParsedBlock
 from test.helpers.pdf_files import text_pdf
 
 pytestmark = pytest.mark.integration
+
+
+def test_opendataloader_recorded_hybrid_response_preserves_table_and_source(monkeypatch, repo_root):
+    fixtures = repo_root / "test/fixtures/phase6"
+    note = json.loads((fixtures / "opendataloader-real-annotation.json").read_text())
+    pdf = (fixtures / "docling-real-original.pdf").read_bytes()
+    response = (fixtures / "opendataloader-real-response.json").read_bytes()
+    assert note["version"] == opendataloader.VERSION == "2.6.0"
+    assert hashlib.sha256(pdf).hexdigest() == note["source_sha256"]
+    assert hashlib.sha256(response).hexdigest() == note["response_sha256"]
+    monkeypatch.setenv("PDF_BACKEND_OPENDATALOADER_URL", "http://fixture.example")
+    monkeypatch.setenv("PDF_BACKEND_OPENDATALOADER_VERSION", note["version"])
+
+    def replay(request):
+        assert request.method == "POST" and request.url.path == "/v1/convert/file"
+        assert b'name="files"' in request.content and pdf in request.content
+        assert b'name="page_ranges"\r\n\r\n1-1\r\n' in request.content
+        return httpx.Response(200, content=response, headers={"content-type": "application/json"})
+
+    parse = opendataloader.parse
+
+    def through_fixture(*args, **kwargs):
+        return parse(*args, **kwargs, transport=httpx.MockTransport(replay))
+
+    monkeypatch.setattr(opendataloader, "parse", through_fixture)
+    result = run_selected("opendataloader", pdf, {"backend": "opendataloader", "layout": True})
+    assert result["report"]["layout_backend"] == "opendataloader"
+    heading, paragraph, table = result["blocks"]
+    assert heading["text"] == "Lighthouse 52"
+    assert paragraph["text"] == "One-page source with a ruled ownership table."
+    assert table["kind"] == "table"
+    assert table["text"].splitlines() == ["Field", "Value", "Owner", "73", "Height", "52", "Status", "Ready"]
+    for block in result["blocks"]:
+        assert block["boxes"]
+        for box in block["boxes"]:
+            assert box["page"] == 1
+            assert 0 <= box["x0"] < box["x1"] <= 600
+            assert 0 <= box["top"] < box["bottom"] <= 400
+    box = table["boxes"][0]
+    assert [box[key] for key in ("x0", "top", "x1", "bottom")] == pytest.approx([60, 110, 540, 300], abs=3)
 
 
 def test_opendataloader_reads_nested_page_provenance_and_normalizes_inline_png(monkeypatch):

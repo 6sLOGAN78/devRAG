@@ -6,7 +6,7 @@ import pytest
 
 from common.settings import DeepDocSettings
 from rag.parsers.assets import ParsedAsset
-from rag.parsers.backends.figure import caption_figures
+from rag.parsers.backends.figure import caption_figures, caption_office_figures
 from rag.parsers.deepdoc_client import DeepDocClient
 from rag.parsers.errors import NoReadableText
 from rag.parsers.types import PageBox, ParsedBlock, ParseReport, SourceFile
@@ -61,3 +61,20 @@ def test_figure_mode_refuses_markup_instead_of_indexing_it():
     block = ParsedBlock("", boxes=(PageBox(1, 0, 0, 1, 1),), layout_label="Figure", assets=(image,))
     with pytest.raises(NoReadableText):
         caption_figures([block], lambda *_: "<p>Harbor light 52</p>", lambda: None)
+
+
+def test_office_captions_preserve_paragraphs_and_deduplicate_per_document():
+    image = ParsedAsset.from_png(b"\x89PNG\r\n\x1a\nfixture", width=4, height=4)
+    blocks = [ParsedBlock("Original paragraph", assets=(image, image)), ParsedBlock("Original slide", "slide", assets=(image,))]
+    calls = []
+
+    def describe(content, context):
+        calls.append((content, context))
+        return "Lighthouse 52 metres"
+
+    output = caption_office_figures(blocks, describe, lambda: None)
+    assert calls == [(image.content, "Original paragraph")]
+    assert [block.text for block in output] == ["Original paragraph\nLighthouse 52 metres", "Original slide\nLighthouse 52 metres"]
+    assert all(asset.caption == "Lighthouse 52 metres" for block in output for asset in block.assets)
+    with pytest.raises(NoReadableText):
+        caption_office_figures(blocks, lambda *_: "<script>invalid</script>", lambda: None)

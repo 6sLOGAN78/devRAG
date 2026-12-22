@@ -29,6 +29,9 @@ function fromEnvFile(): string {
 }
 
 export function liveProviderKey(): string {
+  if (process.env.ALLOW_PAID_WEB_TESTS !== "1") {
+    throw new Error("The Models test calls OpenRouter. Use npm run test:ingress for local checks or set ALLOW_PAID_WEB_TESTS=1 for an approved provider run.");
+  }
   const key = (process.env[NAME] ?? "").trim() || fromEnvFile();
   if (key === "") throw new Error(`${NAME} is missing from the environment and from docker/.env; the live Models journey needs it`);
   return key;

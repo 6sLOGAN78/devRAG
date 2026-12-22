@@ -249,7 +249,13 @@ def _test_model(settings: Settings, spec: ProviderSpec, model: ModelRequest, key
             return None
         if model.model_type == "vision":
             from rag.llm.vision_model import VisionBase
-            sample=bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc00000030101009a6e37190000000049454e44ae426082")
+            # A complete 64 x 64 RGB image for the provider save-time capability check.
+            sample = bytes.fromhex(
+                "89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6890000006549444154789cedcf410dc0"
+                "2000c04040124af02f001d13c1e3b2a4a7a09df7ecf1674b07bc6a406b406b406b406b406b406b406b406b406b406b40"
+                "6b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b40fb001cd401e8da0d"
+                "49570000000049454e44ae426082"
+            )
             VisionBase(spec,model.name,key,base_url,api_version,**common).describe(sample)
             return None
         if model.model_type == "chat":

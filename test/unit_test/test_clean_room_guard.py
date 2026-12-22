@@ -74,7 +74,7 @@ def _checkout(tmp_path: Path) -> Path:
     return root
 
 
-def _guard(tmp_path: Path, args: list[str], labels: list[str] | None = None, project: bool = True) -> tuple[subprocess.CompletedProcess[str], Path]:
+def _guard(tmp_path: Path, args: list[str], labels: list[str] | None = None, project: bool = True, *, paid: bool = True) -> tuple[subprocess.CompletedProcess[str], Path]:
     root = _checkout(tmp_path)
     log = tmp_path / "calls.log"
     fake = tmp_path / "bin"
@@ -87,11 +87,19 @@ def _guard(tmp_path: Path, args: list[str], labels: list[str] | None = None, pro
     env.update(
         PATH=f"{fake}:{os.environ['PATH']}",
         FAKE_DOCKER_LOG=str(log),
+        ALLOW_PAID_WEB_TESTS="1" if paid else "0",
         FAKE_IDS=" ".join(str(i) for i in range(len(labels))),
         FAKE_LABELS="".join(f"{label}\n" for label in labels),
     )
     result = subprocess.run([str(root / "scripts" / "clean_room.sh"), *args], capture_output=True, text=True, env=env, check=False, cwd=root)
     return result, log
+
+
+def test_missing_paid_web_approval_stops_before_docker(tmp_path: Path) -> None:
+    result, log = _guard(tmp_path, [], paid=False)
+    assert result.returncode == 2
+    assert "ALLOW_PAID_WEB_TESTS" in result.stderr
+    assert not log.exists()
 
 
 def _calls(log: Path) -> list[str]:

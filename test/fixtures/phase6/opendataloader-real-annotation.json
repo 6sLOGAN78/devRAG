@@ -1,0 +1,16 @@
+{
+  "capture_kind": "real_offline_asgi_response",
+  "service": "OpenDataLoader PDF hybrid",
+  "version": "2.6.0",
+  "source": "docling-real-original.pdf",
+  "source_sha256": "6025174ed396d39fce7e1a2080c923df4d9c94b2f6fe7aca201af1f59b0feb9a",
+  "response_sha256": "0f31d5c81d517e4235c58ca949f5115ef130d64607a603ab44f96b6bfb0fe84b",
+  "response_bytes": 7233,
+  "page_ranges": "1-1",
+  "device": "cpu",
+  "ocr": false,
+  "startup_seconds": 12.703510717999961,
+  "status": 200,
+  "seconds": 2.4593904230005137,
+  "peak_kib": 1544672
+}

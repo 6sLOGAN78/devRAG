@@ -1,0 +1,55 @@
+{"event": "reserve", "id": "54690ff46388bfd829ba355ef447372b", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T19:54:08.161509+00:00"}
+{"event": "result", "id": "54690ff46388bfd829ba355ef447372b", "status": 400, "usage": {}}
+{"event": "reserve", "id": "95dc2ddad5c3b1d2df4e75e64924a015", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T19:58:16.852823+00:00"}
+{"event": "result", "id": "95dc2ddad5c3b1d2df4e75e64924a015", "status": 200, "usage": {"prompt_tokens": 8552, "completion_tokens": 12, "total_tokens": 8564, "cost": 0.00129}, "refusal": ""}
+{"event": "reserve", "id": "43020d919233c87bd7119c225f4681f4", "kind": "parser", "amount": 0, "label": "figure", "at": "2026-12-19T19:58:19.217462+00:00"}
+{"event": "reserve", "id": "20c75ebf3690a44c121f6a9c0d05d73d", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T19:58:27.505340+00:00"}
+{"event": "result", "id": "20c75ebf3690a44c121f6a9c0d05d73d", "status": 200, "usage": {"prompt_tokens": 19928, "completion_tokens": 57, "total_tokens": 19985, "cost": 0.0030234}, "refusal": ""}
+{"event": "reserve", "id": "b20c3d2cb175f0883154edcffaa1e118", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T19:58:33.752129+00:00"}
+{"event": "result", "id": "b20c3d2cb175f0883154edcffaa1e118", "status": 200, "usage": {"prompt_tokens": 14219, "completion_tokens": 68, "total_tokens": 14287, "cost": 0.00217365}, "refusal": ""}
+{"event": "reserve", "id": "bdb9ef52160580b2b55902e22b052e22", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:00:04.927698+00:00"}
+{"event": "result", "id": "bdb9ef52160580b2b55902e22b052e22", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "75c41bc8d735dbd389fccf8bff516afd", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:10.432460+00:00"}
+{"event": "result", "id": "75c41bc8d735dbd389fccf8bff516afd", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "d14b13ebfbf7e239b6c16ac3695417c6", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:12.229112+00:00"}
+{"event": "result", "id": "d14b13ebfbf7e239b6c16ac3695417c6", "status": 200, "usage": {"prompt_tokens": 183, "completion_tokens": 48, "total_tokens": 231, "cost": 5.625e-05}, "refusal": ""}
+{"event": "reserve", "id": "74d1d1c23e75648e2b80d49922b83f55", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:13.883048+00:00"}
+{"event": "result", "id": "74d1d1c23e75648e2b80d49922b83f55", "status": 200, "usage": {"prompt_tokens": 170, "completion_tokens": 32, "total_tokens": 202, "cost": 4.47e-05}, "refusal": ""}
+{"event": "reserve", "id": "5a12f86eaac3886c0d74b3e08d0293c5", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:15.733080+00:00"}
+{"event": "result", "id": "5a12f86eaac3886c0d74b3e08d0293c5", "status": 200, "usage": {"prompt_tokens": 165, "completion_tokens": 19, "total_tokens": 184, "cost": 3.615e-05}, "refusal": ""}
+{"event": "reserve", "id": "c4d4bcd81be7e8523cf73f6df0e2a9bb", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:24.359943+00:00"}
+{"event": "result", "id": "c4d4bcd81be7e8523cf73f6df0e2a9bb", "status": 200, "usage": {"prompt_tokens": 173, "completion_tokens": 44, "total_tokens": 217, "cost": 5.235e-05}, "refusal": ""}
+{"event": "reserve", "id": "b08eb568a5e938dd71141c99dbe518d5", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:26.065178+00:00"}
+{"event": "result", "id": "b08eb568a5e938dd71141c99dbe518d5", "status": 200, "usage": {"prompt_tokens": 163, "completion_tokens": 23, "total_tokens": 186, "cost": 3.825e-05}, "refusal": ""}
+{"event": "reserve", "id": "79bcfae002d99db32a298adb027daa93", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:27.621251+00:00"}
+{"event": "result", "id": "79bcfae002d99db32a298adb027daa93", "status": 200, "usage": {"prompt_tokens": 170, "completion_tokens": 50, "total_tokens": 220, "cost": 5.55e-05}, "refusal": ""}
+{"event": "reserve", "id": "7f0b8a5303a52d02ecef3bf94b307067", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:04:29.322559+00:00"}
+{"event": "result", "id": "7f0b8a5303a52d02ecef3bf94b307067", "status": 200, "usage": {"prompt_tokens": 246, "completion_tokens": 70, "total_tokens": 316, "cost": 7.89e-05}, "refusal": ""}
+{"event": "reserve", "id": "1c3b5469dc54551d1d4bc4743f717c51", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:05:32.176936+00:00"}
+{"event": "result", "id": "1c3b5469dc54551d1d4bc4743f717c51", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "7481c38957b4b84700172aaed2c862ae", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:05:38.932942+00:00"}
+{"event": "result", "id": "7481c38957b4b84700172aaed2c862ae", "status": 200, "usage": {"prompt_tokens": 299, "completion_tokens": 13, "total_tokens": 312, "cost": 5.265e-05}, "refusal": ""}
+{"event": "reserve", "id": "cac1b4a9488eec209dfd3c8852443d61", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:05:40.569768+00:00"}
+{"event": "result", "id": "cac1b4a9488eec209dfd3c8852443d61", "status": 200, "usage": {"prompt_tokens": 325, "completion_tokens": 9, "total_tokens": 334, "cost": 5.415e-05}, "refusal": ""}
+{"event": "reserve", "id": "67be9c43c0572614515a82a478e78249", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:05:42.262961+00:00"}
+{"event": "result", "id": "67be9c43c0572614515a82a478e78249", "status": 200, "usage": {"prompt_tokens": 176, "completion_tokens": 73, "total_tokens": 249, "cost": 7.02e-05}, "refusal": ""}
+{"event": "reserve", "id": "bae1cb95128988158ce5b49ec00939d6", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:06:19.415143+00:00"}
+{"event": "result", "id": "bae1cb95128988158ce5b49ec00939d6", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "26edb4f155701d54d056c0a6d85c4e4d", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:06:20.795347+00:00"}
+{"event": "result", "id": "26edb4f155701d54d056c0a6d85c4e4d", "status": 200, "usage": {"prompt_tokens": 176, "completion_tokens": 41, "total_tokens": 217, "cost": 5.1e-05}, "refusal": ""}
+{"event": "reserve", "id": "81aab6ac5d7e23c0dbd66cc68e59a0c3", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:11:50.243643+00:00"}
+{"event": "result", "id": "81aab6ac5d7e23c0dbd66cc68e59a0c3", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "7d7a8a7e0b876bef918eade474732447", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-19T20:11:51.921366+00:00"}
+{"event": "result", "id": "7d7a8a7e0b876bef918eade474732447", "status": 200, "usage": {"prompt_tokens": 3, "total_tokens": 3, "cost": 3e-08}, "refusal": ""}
+{"event": "reserve", "id": "23c918d8362e54a16be354eeda269f9d", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-19T20:11:57.158954+00:00"}
+{"event": "result", "id": "23c918d8362e54a16be354eeda269f9d", "status": 200, "usage": {"prompt_tokens": 33, "total_tokens": 33, "cost": 3.3e-07}, "refusal": ""}
+{"event": "reserve", "id": "db92075a825ebf523c9753f11f1324e1", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-19T20:12:00.571421+00:00"}
+{"event": "result", "id": "db92075a825ebf523c9753f11f1324e1", "status": 200, "usage": {"prompt_tokens": 13, "total_tokens": 13, "cost": 1.3e-07}, "refusal": ""}
+{"event": "reserve", "id": "e2c83f002e8b88ca7265fcfb34eeb30e", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:12:02.168590+00:00"}
+{"event": "result", "id": "e2c83f002e8b88ca7265fcfb34eeb30e", "status": 200, "usage": {"prompt_tokens": 309, "completion_tokens": 11, "total_tokens": 320, "cost": 5.295e-05}, "refusal": ""}
+{"event": "reserve", "id": "4405ce7d0c93512b5067051842f2ab39", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:18:08.550752+00:00"}
+{"event": "result", "id": "4405ce7d0c93512b5067051842f2ab39", "status": 200, "usage": {"prompt_tokens": 8552, "completion_tokens": 10, "total_tokens": 8562, "cost": 0.0012888}, "refusal": ""}
+{"event": "reserve", "id": "e5b3b4012d16f3131e677f5017f61a2f", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-19T20:18:10.968143+00:00"}
+{"event": "result", "id": "e5b3b4012d16f3131e677f5017f61a2f", "status": 200, "usage": {"prompt_tokens": 19906, "completion_tokens": 65, "total_tokens": 19971, "cost": 0.0030249}, "refusal": ""}
+{"event": "reserve", "id": "31e4abbc6ef4f7733dda5a437b1c3734", "kind": "parser", "amount": 0, "label": "opendataloader-2.6.0-offline", "at": "2026-12-20T06:20:09.185132+00:00"}
+{"event": "result", "id": "31e4abbc6ef4f7733dda5a437b1c3734", "status": 200, "usage": {"cost": 0}, "refusal": ""}

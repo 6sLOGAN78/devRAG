@@ -1,4 +1,4 @@
-"""Attach vision captions to the extracted PDF figures they describe."""
+"""Attach vision captions to extracted document figures."""
 
 from __future__ import annotations
 
@@ -10,6 +10,13 @@ from rag.parsers.errors import NoReadableText
 from rag.parsers.types import PageBox, ParsedBlock
 
 _TAG = re.compile(r"<\s*/?\s*[A-Za-z][^>]*>")
+
+
+def _plain_caption(describe: Callable[[bytes, str], str], content: bytes, context: str) -> str:
+    caption = describe(content, context).strip()
+    if not caption or len(caption) > 1024 or _TAG.search(caption):
+        raise NoReadableText()
+    return caption
 
 
 def caption_figures(blocks: list[ParsedBlock], describe: Callable[[bytes, str], str], check: Callable[[], None]) -> list[ParsedBlock]:
@@ -34,12 +41,32 @@ def caption_figures(blocks: list[ParsedBlock], describe: Callable[[bytes, str], 
             candidates = [(other, text) for other, text in by_page.get(box.page, []) if other.x0 < box.x1 and other.x1 > box.x0]
             closest = sorted(candidates, key=lambda match: min(abs(match[0].bottom - box.top), abs(match[0].top - box.bottom)))[:3]
             context = "\n".join(dict.fromkeys(text[:512] for _, text in closest))[:1024]
-            caption = describe(image.content, context).strip()
-            if not caption or len(caption) > 1024 or _TAG.search(caption):
-                raise NoReadableText()
-            captions[image.sha256] = caption
+            captions[image.sha256] = _plain_caption(describe, image.content, context)
         caption = captions[image.sha256]
         result.append(replace(block, text=caption, kind="image", assets=(replace(image, caption=caption),)))
     if not captions:
         raise NoReadableText()
+    return result
+
+
+def caption_office_figures(blocks: list[ParsedBlock], describe: Callable[[bytes, str], str], check: Callable[[], None]) -> list[ParsedBlock]:
+    """Retain the original paragraph/slide and attach one description per unique image."""
+    captions: dict[str, str] = {}
+    result = []
+    for block in blocks:
+        assets = []
+        descriptions = []
+        for asset in block.assets:
+            check()
+            if asset.kind == "image":
+                if asset.sha256 not in captions:
+                    captions[asset.sha256] = _plain_caption(describe, asset.content, block.text[:1024])
+                caption = captions[asset.sha256]
+                asset = replace(asset, caption=caption)
+                descriptions.append(caption)
+            assets.append(asset)
+        if descriptions:
+            text = "\n".join(part for part in (block.text, *dict.fromkeys(descriptions)) if part)
+            block = replace(block, text=text, assets=tuple(assets))
+        result.append(block)
     return result

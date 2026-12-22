@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest --project unit",
     "test:live": "vitest run --project live",
+    "test:ingress": "ALLOW_PAID_WEB_TESTS=0 vitest run --project live --exclude src/pages/user-setting/model/models.live.test.ts",
     "build:check": "npm run build && node scripts/check-chunks.mjs",
     "gen:api": "openapi-typescript openapi/openapi.json -o src/interfaces/openapi.d.ts"
   },

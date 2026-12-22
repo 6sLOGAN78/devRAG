@@ -1,0 +1,42 @@
+{
+  "status": "approved",
+  "approved_at": "2026-12-20",
+  "human_response": "Approve up to $1 and six additional parser submissions once the providers and costs are confirmed",
+  "max_usd": 1,
+  "additional_parser_submissions": 6,
+  "previous_parser_submissions": {
+    "observed": 9,
+    "approved": 8
+  },
+  "scope": "Remaining Phase 6 live verification using confirmed provider costs and configured credentials.",
+  "model_candidate": {
+    "model": "openai/gpt-4o-mini",
+    "provider": "OpenAI",
+    "context_tokens": 128000,
+    "vision_max_output_tokens": 256,
+    "chat_max_output_tokens": 4096,
+    "chat_class_calls": 20,
+    "max_prompt_usd_per_million": 0.16,
+    "max_completion_usd_per_million": 0.61,
+    "reserve_usd_per_request": 0.025,
+    "vision_calls": 6,
+    "pricing_checked_at": "2026-12-20",
+    "pricing_source": "https://openrouter.ai/api/v1/models/openai/gpt-4o-mini/endpoints",
+    "confirmed_prompt_usd_per_million": 0.15,
+    "confirmed_completion_usd_per_million": 0.6
+  },
+  "embedding_candidate": {
+    "model": "baai/bge-m3",
+    "provider": "DeepInfra",
+    "endpoint": "deepinfra/fp32",
+    "context_tokens": 8192,
+    "confirmed_prompt_usd_per_million": 0.01,
+    "max_prompt_usd_per_million": 0.012,
+    "reserve_usd_per_request": 0.001,
+    "max_calls": 12,
+    "max_inputs_per_call": 8,
+    "max_total_inputs": 96,
+    "pricing_checked_at": "2026-12-20",
+    "pricing_source": "https://openrouter.ai/api/v1/models/baai/bge-m3/endpoints"
+  }
+}

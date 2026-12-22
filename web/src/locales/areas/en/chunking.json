@@ -129,6 +129,8 @@
       "pictureSettings": "Choose a configured vision model to describe the image, or select OCR only to read its text. The source image stays linked to the result.",
       "pictureOcrOnly": "Read text only (OCR)",
       "imageModel": "Vision model",
+      "officeImageModel": "Office figure vision model",
+      "officeImageModelHelp": "Select a vision model to describe embedded DOCX and PPTX figures during parsing. Leave it unset to extract images without generating captions.",
       "resumeSettings": "Read labelled name, contact, work history, education and skills with their original source. Missing values stay absent. Enable model extraction only for unstructured résumés; it may send the résumé to your selected model. Delimiters and overlap do not apply.",
       "resumeUseModel": "Use a model for unstructured résumés",
       "resumeModel": "Résumé chat model (empty uses workspace default)"

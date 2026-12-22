@@ -145,3 +145,15 @@ Phase5 human UAT and deferred Phase4 B36 remain separate; do not infer their app
 Approval: pending
 
 Plan16 live spelling exception: original WAV/MP3 pytest logs retained as failures. User explicitly accepted light house/lighthouse equivalence; recorded real outputs revalidated offline and captured WAV replayed through real index. No extra ASR calls. All3 local submissions remain consumed; Phase30 must retain this evidence. See06-16-SPELLING-ACCEPTANCE.json/ASR-OBSERVED.json/VERIFICATION.json.
+
+## December 20 verification update
+
+The new separately approved $1 / 6-parser allowance is in [06-30-LIVE-APPROVAL.json](06-30-LIVE-APPROVAL.json); the [observed ledger](06-30-LIVE-OBSERVED.jsonl) retains 6 vision, 17 chat-class, 3 embedding and 1 parser reservations ($0.578 reserved; $0.01145779 provider-reported successful spend). The prior 9/8 parser exception is preserved. The local phase regression and full Python/web unit tiers passed, as did the local DeepDoc timing/memory guard, the selected real enrichment/RAPTOR/résumé/cited-answer/PDF/picture/DOCX checks, and real hybrid retrieval with BGE-M3 and TEI. [Detailed exit evidence](06-GATE-LOG.md).
+
+The exit traceability command reports 9 passed and one failure for missing 06-28/06-29 summaries. Their live cloud and native prerequisites remain open. Phase 6 human-only acceptance is tracked in [06-HUMAN-UAT.md](06-HUMAN-UAT.md). All four sign-off boxes above remain pending until the missing real and human evidence is available.
+
+Final ordinary E2E passed 1,017 checks and local ingress passed 57. The full ingress run included an unmetered OpenRouter setup failure. After a 384 MiB limit hit, the sustained memory check passed on one worker configured for 768 MiB with a 382.6 MiB peak following all 1,017 ordinary E2E tests. See [final local verification and exceptions](06-GATE-LOG.md#december-20-final-local-verification-and-exceptions) before scheduling further tests.
+
+### December 20 OpenDataLoader verification and disk recovery
+
+Docker reclaimed 10.85 GB of unused build cache. Container IDs, tagged images and volume names matched across cleanup. Free disk rose from 5.12 GiB to 16.16 GiB before acquisition and settled near 14 GiB with the pinned runtime retained. The [approved one-page OpenDataLoader trial](06-29-ODL-VERIFICATION.md) passed. The retained response passed the DeepDoc regression and a separate Chrome-to-index replay. Normal Compose settings were restored. All nine services were healthy, 45 focused checks passed in 28.31 s, and CI passed 7/7. The allowance now records 2/6 parser submissions, with $0 incremental spend. The real cloud services and the live application journey remain open. No further OpenDataLoader conversion is covered by this single-test approval.
