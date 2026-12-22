@@ -63,9 +63,9 @@ def blocks_for(blocks: list[ParsedBlock], title: str) -> bool:
 
 
 def _extract_records(source: SourceFile, max_cells: int) -> list[ParsedBlock]:
-    from rag.parsers.records import MAX_RECORDS, row_record, pointer_part
-
     from datetime import date, datetime, time
+
+    from rag.parsers.records import MAX_RECORDS, pointer_part, row_record
 
     wb = openpyxl.load_workbook(str(source.path), read_only=True, data_only=True)
     blocks = []
@@ -98,8 +98,46 @@ def _extract_records(source: SourceFile, max_cells: int) -> list[ParsedBlock]:
     return blocks
 
 
+def _sheet_cell_budget(path, max_cells: int) -> None:
+    """Count cells and merged-cell area from the raw XML before any non-read-only load (audit R2 CR-01).
+
+    openpyxl's full load creates one ``MergedCell`` per cell of every ``<mergeCell ref>``, so a few bytes of markup can request
+    billions of objects. Every XML part is streamed (the OOXML guard has already refused DTDs and entities) and elements are
+    cleared as they are read, so this pass holds no tree.
+    """
+    from openpyxl.utils.cell import range_boundaries
+
+    used = 0
+    with zipfile.ZipFile(path) as zf:
+        for info in zf.infolist():
+            if info.is_dir() or not info.filename.lower().endswith(".xml"):
+                continue
+            with zf.open(info) as handle:
+                events = etree.iterparse(handle, events=("end",), tag=("{*}c", "{*}mergeCell"), resolve_entities=False,
+                                         load_dtd=False, no_network=True, huge_tree=False)
+                for _, element in events:
+                    if etree.QName(element).localname == "mergeCell":
+                        c0, r0, c1, r1 = range_boundaries(element.get("ref", ""))
+                        if None in (c0, r0, c1, r1):
+                            raise ValueError("merge range is not a cell range")
+                        used += (c1 - c0 + 1) * (r1 - r0 + 1)
+                    else:
+                        used += 1
+                    element.clear()
+                    parent = element.getparent()
+                    while parent is not None and element.getprevious() is not None:
+                        del parent[0]
+                    grand = parent.getparent() if parent is not None else None
+                    while grand is not None and parent.getprevious() is not None:
+                        del grand[0]
+                    if used > max_cells:
+                        raise FileTooLarge()
+
+
 def _extract_tables(source, max_cells):
     from rag.parsers.tables import Table, TableCell
+
+    _sheet_cell_budget(source.path, max_cells)
 
     # Stream the actual XML cells before materializing merge information. Ignore
     # untrusted worksheet dimensions so a forged small range cannot bypass the cap.
