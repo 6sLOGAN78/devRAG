@@ -9,8 +9,22 @@ from typing import Any
 from common.settings import Settings
 from rag.parsers.types import OPERATOR_PDF_BACKENDS, ParsedBlock, ParseLimits, ParseReport, SourceFile
 
-
 OCR_BACKENDS = frozenset({"paddleocr", "mistral"})
+# Drivers whose provider API has no page selection: they are sent only the task's pages, cut by DeepDoc (audit R2 CR-03). Mistral takes
+# a ``pages`` list and is billed for those only, so it keeps the whole document.
+_RANGE_UPLOAD_BACKENDS = frozenset({"paddleocr"})
+
+
+def _shift_pages(block: ParsedBlock, offset: int) -> ParsedBlock:
+    """Move a block from the cut document's page numbers back to the source document's."""
+    from dataclasses import replace
+
+    return replace(
+        block,
+        boxes=tuple(replace(box, page=box.page + offset) for box in block.boxes),
+        page_sizes={page + offset: size for page, size in block.page_sizes.items()},
+        assets=tuple(replace(asset, page=asset.page + offset) if asset.page is not None else asset for asset in block.assets),
+    )
 
 
 def _parse_with_ocr(source: SourceFile, report: ParseReport, backend: str, page_range: tuple[int, int] | None,
@@ -35,7 +49,14 @@ def _parse_with_ocr(source: SourceFile, report: ParseReport, backend: str, page_
     selected = set(range(max(0, start) + 1, min(total, end) + 1))
     if set(sizes) != set(range(1, total + 1)) or not selected:
         raise NativeUnavailable()
-    blocks = ocr(source.path.read_bytes(), sizes, selected)
+    first, last = min(selected), max(selected)
+    if backend in _RANGE_UPLOAD_BACKENDS and (first, last) != (1, total):
+        content = DeepDocClient(settings.deepdoc).select_pages(source.path, first - 1, last)
+        offset = first - 1
+        local = ocr(content, {page - offset: sizes[page] for page in selected}, {page - offset for page in selected})
+        blocks = [_shift_pages(block, offset) for block in local]
+    else:
+        blocks = ocr(source.path.read_bytes(), sizes, selected)
     text_bytes = sum(len(block.text.encode()) for block in blocks)
     if text_bytes > limit.max_text_bytes:
         raise FileTooLarge()

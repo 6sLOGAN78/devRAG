@@ -148,9 +148,10 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
                 except ValueError:
                     raise NativeError("invalid_native_result", 502) from None
             elif isinstance(result, bytes):
-                if operation != "page-image" or len(result) > max_result_bytes:
+                media = {"page-image": "image/jpeg", "pages": "application/pdf"}.get(operation)
+                if media is None or len(result) > max_result_bytes:
                     raise NativeError("output_too_large", 413)
-                return app.response_class(result, mimetype="image/jpeg")
+                return app.response_class(result, mimetype=media)
             payload = json.dumps(result, ensure_ascii=False, allow_nan=False)
             if len(payload.encode()) > max_result_bytes:
                 raise NativeError("output_too_large", 413)
@@ -193,6 +194,10 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
     @app.post("/v1/document/info")
     async def document_info():
         return await execute("info")
+
+    @app.post("/v1/document/pages")
+    async def document_pages():
+        return await execute("pages")
 
     @app.post("/v1/page-image")
     async def page_image():

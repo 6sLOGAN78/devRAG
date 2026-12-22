@@ -208,6 +208,13 @@ def process(operation: str, content: bytes, raw_options: dict[str, Any], ocr) ->
                 return result
             if operation == "parse":
                 return _parse(path, options, ocr)
+            if operation == "pages":
+                total = pdf.count_pages(path)
+                if total > options.max_pages:
+                    raise FileTooLarge()
+                if not options.start < options.end <= total:
+                    raise NativeError("invalid_options")
+                return pdf.select_pages(path, options.start, options.end)
             if operation == "page-image":
                 if options.page > pdf.count_pages(path):
                     raise NativeError("page_not_found", 404)
