@@ -6,7 +6,7 @@ import zipfile
 from dataclasses import replace
 from zlib import error as zlib_error
 
-from rag.parsers.epub_archive import check_archive, resolve, xml
+from rag.parsers.epub_archive import check_archive, read_member, resolve, xml
 from rag.parsers.errors import FileDamaged, FileTooLarge, NoReadableText
 from rag.parsers.html import parse_markup
 from rag.parsers.sections import Section
@@ -85,7 +85,7 @@ def parse(source, report, *, page_range=None, limits=None):
             def read(path):
                 if path not in members:
                     raise FileDamaged()
-                return zf.read(members[path])
+                return read_member(zf, members[path])
 
             if read("mimetype").strip() != b"application/epub+zip":
                 raise FileDamaged()

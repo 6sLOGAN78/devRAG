@@ -14,8 +14,11 @@ from rag.parsers.limits import _scan_member
 
 MAX_DEPTH = 64
 MAX_NODES = 100000
-# Per XML member, checked before parsing (audit R2 CR-02). Real chapters, packages and navigation files are far smaller.
-MAX_XML_BYTES = 16 * 2**20
+# Per XML member, enforced by a bounded read before parsing (audit R2 CR-02). libxml2 allocates a start tag's attributes before the
+# start event, so this cap is what bounds one element: measured at about 23 MiB of parser memory per MiB of attribute markup, so 4 MiB
+# keeps the worst single element near 100 MiB. Real chapters, packages and navigation files are far smaller, and a member this size of
+# ordinary markup already approaches MAX_NODES.
+MAX_XML_BYTES = 4 * 2**20
 
 
 def member_path(name: str) -> str:
@@ -38,8 +41,18 @@ def resolve(base: str, href: str) -> str:
     return member_path(target)
 
 
+def read_member(zf, member, limit: int = MAX_XML_BYTES) -> bytes:
+    """Read at most ``limit`` bytes of a member; the declared size is not trusted. Used by the archive guard and the parser alike."""
+    with zf.open(member) as handle:
+        data = handle.read(limit + 1)
+    if len(data) > limit:
+        raise ArchiveLimitsExceeded()
+    return data
+
+
 def xml(data: bytes):
-    """Parse one bounded member. Depth and node count are checked on every start event, so the tree never grows past the caps."""
+    """Parse one bounded member. Elements and their attributes are counted on every start event, so the tree never grows past the
+    caps; the byte cap bounds the one element whose attributes are allocated before its event."""
     if len(data) > MAX_XML_BYTES:
         raise ArchiveLimitsExceeded()
     _scan_member(io.BytesIO(data))
@@ -47,13 +60,14 @@ def xml(data: bytes):
         events = etree.iterparse(io.BytesIO(data), events=("start", "end", "comment", "pi"), resolve_entities=False, load_dtd=False,
                                  no_network=True, recover=False, huge_tree=False, remove_comments=False)
         depth = nodes = 0
-        for event, _ in events:
+        for event, element in events:
             if event == "end":
                 depth -= 1
                 continue
             nodes += 1
             if event == "start":
                 depth += 1
+                nodes += len(element.attrib)
             if depth > MAX_DEPTH or nodes > MAX_NODES:
                 raise ArchiveLimitsExceeded()
         return events.root
@@ -82,5 +96,5 @@ def check_archive(zf) -> dict[str, str]:
         if info.filename.lower().endswith((".xml", ".opf", ".ncx", ".xhtml")):
             if info.file_size > MAX_XML_BYTES:
                 raise ArchiveLimitsExceeded()
-            xml(zf.read(info))
+            xml(read_member(zf, info))
     return members

@@ -205,3 +205,57 @@ def test_html_bare_body_text_td_and_headings_survive_next_to_paragraphs():
     texts = [b.text for b in blocks]
     assert texts == ["Opening line", "Owner", "Para", "Cell 52\t73", "Closing span"]
     assert blocks[1].kind == "heading" and blocks[1].heading_level == 2
+
+
+def test_epub_node_budget_counts_attributes_too():
+    from rag.parsers import epub_archive
+
+    attrs = " ".join(f'a{i}=""' for i in range(200))
+    data = ("<r>" + f"<e {attrs}/>" * (epub_archive.MAX_NODES // 200 + 5) + "</r>").encode()
+    assert len(data) <= epub_archive.MAX_XML_BYTES
+    with pytest.raises(ArchiveLimitsExceeded):
+        epub_archive.xml(data)
+
+
+def _book(repo_root, tmp_path, changes):
+    with zipfile.ZipFile(repo_root / "test/fixtures/phase6/book-original.epub") as z:
+        members = {n: z.read(n) for n in z.namelist()}
+    members.update(changes)
+    path = tmp_path / "book.epub"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, value in members.items():
+            z.writestr(name, value)
+    return path
+
+
+def _parse_epub(path):
+    from rag.parsers import epub
+
+    return list(epub.parse(SourceFile(path, "epub", path.stat().st_size), ParseReport()))
+
+
+def test_epub_consumer_reads_xml_members_through_the_same_bounded_reader(repo_root, tmp_path, monkeypatch):
+    """Guard and consumer agree: no member is read whole with ZipFile.read, whatever its name."""
+    path = _book(repo_root, tmp_path, {})
+    monkeypatch.setattr(zipfile.ZipFile, "read", lambda *a, **k: (_ for _ in ()).throw(AssertionError("unbounded ZipFile.read")))
+    assert _parse_epub(path)
+
+
+def test_epub_oversized_spine_member_with_a_non_xml_name_is_refused(repo_root, tmp_path):
+    """The archive guard parses members by XML-looking name; a spine item named .html is parsed only by the consumer, which must
+    apply the same byte cap with a bounded read (declared sizes are not trusted)."""
+    from rag.parsers import epub_archive
+
+    with zipfile.ZipFile(repo_root / "test/fixtures/phase6/book-original.epub") as z:
+        members = {n: z.read(n) for n in z.namelist()}
+    opf = members.pop("OPS/book.opf").decode().replace('href="z-lighthouse.xhtml"', 'href="z-lighthouse.html"')
+    members.pop("OPS/z-lighthouse.xhtml")
+    members["OPS/book.opf"] = opf.encode()
+    members["OPS/z-lighthouse.html"] = (b'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>'
+                                        + base64.b64encode(os.urandom(epub_archive.MAX_XML_BYTES)) + b"</p></body></html>")
+    path = tmp_path / "renamed.epub"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, value in members.items():
+            z.writestr(name, value)
+    with pytest.raises(ArchiveLimitsExceeded):
+        _parse_epub(path)
