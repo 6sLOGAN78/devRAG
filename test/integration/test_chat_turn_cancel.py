@@ -99,3 +99,32 @@ async def test_unstarted_stream_body_still_settles_the_turn(world, fake) -> None
     saved = await asyncio.to_thread(wait_until, _stopped(principal, chat, session_id), timeout=10, interval=0.1)
     assert saved["finish"] == "stopped"
     assert await asyncio.to_thread(wait_until, lambda: _lock_is_free(world.embed_settings, session_id), timeout=10, interval=0.1)
+
+
+@pytest.mark.asyncio
+async def test_failing_post_processing_still_ends_stream_and_releases_lock(world, fake, monkeypatch) -> None:
+    """Audit R1 M-01: an exception in post-processing must not skip the error frame, [DONE] or the lock release."""
+    from test.integration.test_completion_stream_app import DONE, _data, _next_frame
+
+    def broken(*_args, **_kwargs):
+        raise ValueError("post-processing failed")
+
+    fake.reset()
+    fake.chat_mode = "marker"
+    chat = new_chat(world, bound=False)
+    principal = principal_of(world.owner)
+    # Warm the chat SDK first: a cold import can outlast the per-frame wait.
+    warm = await asyncio.to_thread(chat_turn_service.complete_turn, world.embed_settings, principal, {"chat_id": chat, "message": "warmup"})
+    session_id = warm["session_id"]
+    monkeypatch.setattr(chat_turn_service, "canonicalise", broken)
+    app, token = _app(world, principal)
+    body = json.dumps({"chat_id": chat, "session_id": session_id, "message": "hello", "stream": True}).encode()
+    frames: list[bytes] = []
+    async with app.test_client().request(COMPLETIONS, method="POST", headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}) as conn:
+        await conn.send(body)
+        await conn.send_complete()
+        while not frames or frames[-1] != DONE:
+            frames.append(await _next_frame(conn))
+    error = _data(frames[-2])
+    assert error["code"] != 0 and error["data"]["reason"] == "provider_unreachable"
+    assert await asyncio.to_thread(wait_until, lambda: _lock_is_free(world.embed_settings, session_id), timeout=10, interval=0.1)
