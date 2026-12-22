@@ -6,7 +6,8 @@ import datetime as dt
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
+from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import Any
 
@@ -206,16 +207,22 @@ def persist_complete(plan: TurnPlan, final: FinalMessage) -> None:
         plan.lock.release()
 
 
-def persist_partial(plan: TurnPlan, text: str, estimated_usage: Usage | None = None) -> None:
-    answer = canonicalise(text, len(plan.used_chunks))
-    cited = set(valid_indices(answer, len(plan.used_chunks)))
-    usage = _usage(estimated_usage, plan.prompt, answer) if estimated_usage is not None else estimate_usage(plan, answer)
-    usage["estimated"] = True
-    final = FinalMessage(answer, reference(plan.used_chunks, cited), usage,
-                         max(0, int((time.monotonic() - plan.started_at) * 1000)), "stopped", False)
+def persist_partial(plan: TurnPlan, text: str, estimated_usage: Usage | None = None, *, model_called: bool = True) -> None:
+    """Store a stopped turn. ``model_called=False`` means the stop came before any model call: zero usage, no counter."""
     try:
+        answer = canonicalise(text, len(plan.used_chunks))
+        cited = set(valid_indices(answer, len(plan.used_chunks)))
+        if not model_called:
+            usage = {"input": 0, "output": 0, "total": 0}
+        elif estimated_usage is not None:
+            usage = _usage(estimated_usage, plan.prompt, answer)
+        else:
+            usage = estimate_usage(plan, answer)
+        usage["estimated"] = True
+        final = FinalMessage(answer, reference(plan.used_chunks, cited), usage,
+                             max(0, int((time.monotonic() - plan.started_at) * 1000)), "stopped", False)
         _store(plan, final)
-        if plan.bundle is not None and not getattr(plan.lock, "usage_recorded", False):
+        if model_called and plan.bundle is not None and not getattr(plan.lock, "usage_recorded", False):
             try:
                 tenant_llm_service.add_used_tokens(plan.tenant_id, plan.bundle.provider, plan.bundle.model, usage["total"])
                 plan.lock.usage_recorded = True
@@ -226,14 +233,59 @@ def persist_partial(plan: TurnPlan, text: str, estimated_usage: Usage | None = N
 
 
 def persist_failed(plan: TurnPlan, text: str = "") -> None:
-    answer = canonicalise(text, len(plan.used_chunks))
-    cited = set(valid_indices(answer, len(plan.used_chunks)))
-    final = FinalMessage(answer, reference(plan.used_chunks, cited), estimate_usage(plan, answer),
-                         max(0, int((time.monotonic() - plan.started_at) * 1000)), "failed", False)
     try:
+        answer = canonicalise(text, len(plan.used_chunks))
+        cited = set(valid_indices(answer, len(plan.used_chunks)))
+        final = FinalMessage(answer, reference(plan.used_chunks, cited), estimate_usage(plan, answer),
+                             max(0, int((time.monotonic() - plan.started_at) * 1000)), "failed", False)
         _store(plan, final)
     finally:
         plan.lock.release()
+
+
+def settle_later(persist: Callable[..., None], plan: TurnPlan, *args: Any, **kwargs: Any) -> None:
+    """Store and release on the DB pool without waiting (the caller is being cancelled); log a failed store."""
+    def logged(job: Future[None]) -> None:
+        if job.cancelled():
+            return
+        exc = job.exception()
+        if exc is not None:
+            logger.error("turn settle failed chat=%s session=%s step=%s error=%s", plan.chat_id, plan.session_id, persist.__name__, type(exc).__name__)
+
+    DB_EXECUTOR.submit(persist, plan, *args, **kwargs).add_done_callback(logged)
+
+
+def _settle_when_prepared(job: Future[TurnPlan], persist: Callable[..., None], **kwargs: Any) -> None:
+    """Once an abandoned ``prepare_turn`` finishes, settle its plan so the question gets a reply and the lock is freed."""
+    def settle(done: Future[TurnPlan]) -> None:
+        if done.cancelled() or done.exception() is not None:
+            return  # never started, or prepare_turn already released its own lock
+        settle_later(persist, done.result(), **kwargs)
+
+    job.add_done_callback(settle)
+
+
+async def prepare_turn_async(settings: Settings, principal: Principal, request: Mapping[str, Any]) -> TurnPlan:
+    """Run ``prepare_turn`` on the provider pool. A cancelled or timed-out caller still settles the plan (audit R1 H-01).
+
+    The worker thread cannot be interrupted: it may finish after the request is gone, holding the turn lock and an
+    unanswered question. Its plan is then stored as stopped (cancel) or failed (deadline) and the lock released.
+    """
+    job = PROVIDER_EXECUTOR.submit(prepare_turn, settings, principal, request)
+    waiter = asyncio.wrap_future(job)
+    try:
+        done, _pending = await asyncio.wait({waiter}, timeout=settings.chat.stream_deadline_seconds + 10)
+    except BaseException:
+        job.cancel()  # only succeeds before the worker starts, when no lock exists yet
+        waiter.cancel()
+        _settle_when_prepared(job, persist_partial, text="", model_called=False)
+        raise
+    if not done:
+        job.cancel()
+        waiter.cancel()
+        _settle_when_prepared(job, persist_failed)
+        raise ServiceError(Kind.TIMEOUT, reasons.PROVIDER_TIMEOUT, "the provider did not answer in time")
+    return waiter.result()
 
 
 def final_view(plan: TurnPlan, final: FinalMessage) -> dict[str, Any]:
@@ -245,11 +297,10 @@ def final_view(plan: TurnPlan, final: FinalMessage) -> dict[str, Any]:
 
 
 async def async_complete_turn(settings: Settings, principal: Principal, request: Mapping[str, Any]) -> dict[str, Any]:
-    plan = await run_blocking(PROVIDER_EXECUTOR, prepare_turn, settings, principal, request,
-                              timeout=settings.chat.stream_deadline_seconds + 10)
+    plan = await prepare_turn_async(settings, principal, request)
+    pieces: list[str] = []
     try:
         async def collect() -> str:
-            pieces: list[str] = []
             async for _kind, piece in events(plan):
                 pieces.append(piece)
             return "".join(pieces)
@@ -259,6 +310,10 @@ async def async_complete_turn(settings: Settings, principal: Principal, request:
         final = await run_blocking(PROVIDER_EXECUTOR, finalise, plan, answer, timeout=settings.chat.stream_deadline_seconds)
         await run_blocking(DB_EXECUTOR, persist_complete, plan, final, timeout=20)
         return final_view(plan, final)
+    except asyncio.CancelledError:
+        # A disconnect: store the stop without awaiting, so a second cancellation cannot strand the lock.
+        settle_later(persist_partial, plan, "".join(pieces), model_called=not plan.empty)
+        raise
     except BaseException as exc:
         try:
             await run_blocking(DB_EXECUTOR, persist_failed, plan, timeout=20)
