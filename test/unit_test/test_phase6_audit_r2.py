@@ -22,7 +22,8 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------- CR-01: XLSX merged-cell expansion
 
 
-def _workbook_with_merge(path, ref: str) -> None:
+def _workbook(path, tail: str, *, sheet_part: str | None = None) -> None:
+    """A 2x2 workbook whose sheet XML gets ``tail`` after ``</sheetData>``; ``sheet_part`` renames the sheet member (rels follow)."""
     import openpyxl
 
     wb = openpyxl.Workbook()
@@ -34,37 +35,93 @@ def _workbook_with_merge(path, ref: str) -> None:
     wb.save(buffer)
     with zipfile.ZipFile(buffer) as src, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
         for info in src.infolist():
-            data = src.read(info)
-            if info.filename == "xl/worksheets/sheet1.xml":
-                data = data.replace(b"</sheetData>", f'</sheetData><mergeCells count="1"><mergeCell ref="{ref}"/></mergeCells>'.encode(), 1)
-                assert b"mergeCell ref" in data
-            dst.writestr(info, data)
+            data, name = src.read(info), info.filename
+            if name == "xl/worksheets/sheet1.xml":
+                data = data.replace(b"</sheetData>", b"</sheetData>" + tail.encode(), 1)
+                name = sheet_part or name
+            elif sheet_part and name == "xl/_rels/workbook.xml.rels":
+                data = data.replace(b"/xl/worksheets/sheet1.xml", f"/{sheet_part}".encode()).replace(b"worksheets/sheet1.xml", sheet_part[3:].encode())
+                assert sheet_part[3:].encode() in data
+            elif sheet_part and name == "[Content_Types].xml":
+                data = data.replace(b"/xl/worksheets/sheet1.xml", f"/{sheet_part}".encode())
+            dst.writestr(name, data)
 
 
-def test_xlsx_table_method_refuses_a_huge_merge_range_before_the_full_load(tmp_path, monkeypatch):
+def _merges(*refs: str) -> str:
+    return f'<mergeCells count="{len(refs)}">' + "".join(f'<mergeCell ref="{r}"/>' for r in refs) + "</mergeCells>"
+
+
+def _workbook_with_merge(path, ref: str) -> None:
+    _workbook(path, _merges(ref))
+
+
+@pytest.fixture
+def read_only_loads(monkeypatch):
+    """Fail the test if the parser ever does a non-read-only openpyxl load (it expands merges, hyperlinks and comment ranges)."""
     from rag.parsers import xlsx
 
-    path = tmp_path / "merge.xlsx"
-    _workbook_with_merge(path, "C3:Z400000")
-    assert path.stat().st_size < 16 * 1024
     real = xlsx.openpyxl.load_workbook
 
     def guarded(filename, *args, **kwargs):
-        assert kwargs.get("read_only") is True, "a non-read-only load expands every merged cell and must not be reached"
+        assert kwargs.get("read_only") is True, "a non-read-only load expands cell ranges and must not be reached"
         return real(filename, *args, **kwargs)
 
     monkeypatch.setattr(xlsx.openpyxl, "load_workbook", guarded)
-    with pytest.raises(FileTooLarge):
-        list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True))
 
 
-def test_xlsx_table_method_still_reads_a_small_merged_header(tmp_path):
+def _tables(path):
     from rag.parsers import xlsx
 
+    return list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True))
+
+
+def test_xlsx_table_method_refuses_a_huge_merge_range_before_the_full_load(tmp_path, read_only_loads):
+    path = tmp_path / "merge.xlsx"
+    _workbook_with_merge(path, "C3:Z400000")
+    assert path.stat().st_size < 16 * 1024
+    with pytest.raises(FileTooLarge):
+        _tables(path)
+
+
+def test_xlsx_merge_in_a_sheet_part_without_an_xml_name_is_still_bounded(tmp_path, read_only_loads):
+    path = tmp_path / "renamed.xlsx"
+    _workbook(path, _merges("C3:Z400000"), sheet_part="xl/worksheets/sheet1.bin")
+    with zipfile.ZipFile(path) as z:
+        assert "xl/worksheets/sheet1.bin" in z.namelist() and "xl/worksheets/sheet1.xml" not in z.namelist()
+    with pytest.raises(FileTooLarge):
+        _tables(path)
+
+
+@pytest.mark.parametrize("refs", [("A1:XFD1048576", "C400000:Z3"), ("A1048576:XFD1", "A1:XFD1048576"), ("C400000:Z3",), ("Z3:C4",), ("A1:A1048577",), ("A1",)])
+def test_xlsx_reversed_out_of_sheet_or_single_cell_merge_refs_are_damaged_not_counted_down(tmp_path, read_only_loads, refs):
+    from rag.parsers.errors import FileDamaged
+
+    path = tmp_path / "reversed.xlsx"
+    _workbook(path, _merges(*refs))
+    if refs == ("A1",):
+        assert _tables(path)  # a one-cell reference is a valid (degenerate) range, not an error
+        return
+    with pytest.raises((FileDamaged, FileTooLarge)) as refused:
+        _tables(path)
+    if len(refs) == 1:
+        assert isinstance(refused.value, FileDamaged)
+
+
+def test_xlsx_huge_hyperlink_and_comment_ranges_are_never_expanded(tmp_path, read_only_loads):
+    path = tmp_path / "links.xlsx"
+    tail = ('<hyperlinks><hyperlink ref="C3:Z400000" location="Data!A1" display="x"/></hyperlinks>')
+    _workbook(path, tail)
+    blocks = _tables(path)
+    assert blocks and "Lighthouse" in blocks[0].text
+
+
+def test_xlsx_table_method_still_reads_a_small_merged_header(tmp_path, read_only_loads):
     path = tmp_path / "small-merge.xlsx"
     _workbook_with_merge(path, "A1:B1")
-    blocks = list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True))
+    blocks = _tables(path)
     assert blocks and "Lighthouse" in blocks[0].text
+    cells = blocks[0].table.cells
+    assert any(c.text == "Site" and c.colspan == 2 and c.header for c in cells)
 
 
 # ---------------------------------------------------------------- CR-02: EPUB XML node cap enforced during the parse

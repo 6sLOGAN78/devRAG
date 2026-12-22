@@ -98,74 +98,88 @@ def _extract_records(source: SourceFile, max_cells: int) -> list[ParsedBlock]:
     return blocks
 
 
-def _sheet_cell_budget(path, max_cells: int) -> None:
-    """Count cells and merged-cell area from the raw XML before any non-read-only load (audit R2 CR-01).
+MAX_SHEET_COLUMN = 16384
+MAX_SHEET_ROW = 1048576
 
-    openpyxl's full load creates one ``MergedCell`` per cell of every ``<mergeCell ref>``, so a few bytes of markup can request
-    billions of objects. Every XML part is streamed (the OOXML guard has already refused DTDs and entities) and elements are
-    cleared as they are read, so this pass holds no tree.
+
+def _merge_ranges(ws, budget: int) -> tuple[list[tuple[int, int, int, int]], int]:
+    """Validated ``(min_col, min_row, max_col, max_row)`` merges from the very part the read-only reader streams (audit R2 CR-01).
+
+    The parser never does a non-read-only openpyxl load: that load creates one object per cell of every merge range, every ranged
+    hyperlink and every ranged comment reference. Merges are read here instead, from ``ws._get_source()`` (the member openpyxl resolved
+    through the workbook relationships, whatever its name), with every element cleared as it ends so no tree is held. A reversed,
+    open-ended or out-of-sheet reference is damage; every accepted range adds at least one cell, so the returned area only grows and
+    raises ``FileTooLarge`` once it passes ``budget``.
     """
     from openpyxl.utils.cell import range_boundaries
 
-    used = 0
-    with zipfile.ZipFile(path) as zf:
-        for info in zf.infolist():
-            if info.is_dir() or not info.filename.lower().endswith(".xml"):
-                continue
-            with zf.open(info) as handle:
-                events = etree.iterparse(handle, events=("end",), tag=("{*}c", "{*}mergeCell"), resolve_entities=False,
-                                         load_dtd=False, no_network=True, huge_tree=False)
-                for _, element in events:
-                    if etree.QName(element).localname == "mergeCell":
-                        c0, r0, c1, r1 = range_boundaries(element.get("ref", ""))
-                        if None in (c0, r0, c1, r1):
-                            raise ValueError("merge range is not a cell range")
-                        used += (c1 - c0 + 1) * (r1 - r0 + 1)
-                    else:
-                        used += 1
-                    element.clear()
-                    parent = element.getparent()
-                    while parent is not None and element.getprevious() is not None:
-                        del parent[0]
-                    grand = parent.getparent() if parent is not None else None
-                    while grand is not None and parent.getprevious() is not None:
-                        del grand[0]
-                    if used > max_cells:
-                        raise FileTooLarge()
+    merges: list[tuple[int, int, int, int]] = []
+    area = 0
+    with ws._get_source() as handle:
+        for _, element in etree.iterparse(handle, events=("end",), resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False):
+            if etree.QName(element).localname == "mergeCell":
+                c0, r0, c1, r1 = range_boundaries(element.get("ref", ""))
+                if None in (c0, r0, c1, r1) or not (1 <= c0 <= c1 <= MAX_SHEET_COLUMN and 1 <= r0 <= r1 <= MAX_SHEET_ROW):
+                    raise ValueError("merge range is not a cell range inside the sheet")
+                area += (c1 - c0 + 1) * (r1 - r0 + 1)
+                if area > budget:
+                    raise FileTooLarge()
+                merges.append((c0, r0, c1, r1))
+            element.clear()
+            parent = element.getparent()
+            while parent is not None and element.getprevious() is not None:
+                del parent[0]
+    return merges, area
 
 
 def _extract_tables(source, max_cells):
+    from collections import defaultdict
+
     from rag.parsers.tables import Table, TableCell
 
-    _sheet_cell_budget(source.path, max_cells)
-
-    # Stream the actual XML cells before materializing merge information. Ignore
-    # untrusted worksheet dimensions so a forged small range cannot bypass the cap.
-    probe = openpyxl.load_workbook(str(source.path), read_only=True, data_only=True)
-    seen = 0
+    # Read-only only. Untrusted worksheet dimensions are ignored so a forged small range cannot bypass the cap; real cells and merge
+    # areas share one budget.
+    wb = openpyxl.load_workbook(str(source.path), read_only=True, data_only=True)
+    blocks = []
+    seen = total = 0
     try:
-        for sheet in probe.worksheets:
-            sheet.reset_dimensions()
-            for row in sheet.iter_rows(values_only=True):
+        for ws in wb.worksheets:
+            merges, area = _merge_ranges(ws, max_cells - seen)
+            seen += area
+            ws.reset_dimensions()
+            grid: list[tuple] = []
+            for row in ws.iter_rows(values_only=True):
                 seen += len(row)
                 if seen > max_cells:
                     raise FileTooLarge()
-    finally:
-        probe.close()
-    wb = openpyxl.load_workbook(str(source.path), read_only=False, data_only=True)
-    blocks = []
-    total = 0
-    try:
-        for ws in wb.worksheets:
-            rows, columns = ws.max_row, ws.max_column
-            if not any(cell.value is not None for row in ws.iter_rows(min_row=1, max_row=1, max_col=min(columns, 129)) for cell in row):
+                grid.append(row)
+            while grid and not grid[-1]:
+                grid.pop()
+            rows = max([len(grid) or 1, *[m[3] for m in merges]])
+            columns = max([1, *[len(row) for row in grid], *[m[2] for m in merges]])
+            by_row: dict[int, list[tuple[int, int, int, int]]] = defaultdict(list)
+
+            def value(r: int, c: int, merge=None):
+                if merge is not None and (c, r) != (merge[0], merge[1]):
+                    return None  # a merged cell other than the top-left one holds no value
+                row = grid[r - 1] if r <= len(grid) else ()
+                return row[c - 1] if c <= len(row) else None
+
+            def merge_at(r: int, c: int):
+                return next((m for m in by_row.get(r, ()) if m[0] <= c <= m[2]), None)
+
+            if columns > 128:
+                raise FileTooLarge()
+            for m in merges:
+                for r in range(m[1], m[3] + 1):
+                    by_row[r].append(m)
+            if not any(value(1, c, merge_at(1, c)) is not None for c in range(1, columns + 1)):
                 continue
             total += rows * columns
-            if total > max_cells or columns > 128:
+            if total > max_cells:
                 raise FileTooLarge()
-            merges = list(ws.merged_cells.ranges)
-            depth = max([1, *[m.max_row for m in merges if m.min_row == 1]])
-            if any(m.min_row == 1 and m.max_col > m.min_col for m in merges) and rows > 1 and all(isinstance(ws.cell(2, c).value, str) for c in range(1, columns + 1)):
+            depth = max([1, *[m[3] for m in merges if m[1] == 1]])
+            if any(m[1] == 1 and m[2] > m[0] for m in merges) and rows > 1 and all(isinstance(value(2, c, merge_at(2, c)), str) for c in range(1, columns + 1)):
                 depth = max(depth, 2)
             if depth >= rows:
                 continue
@@ -182,11 +196,11 @@ def _extract_tables(source, max_cells):
                     for c in range(1, columns + 1):
                         if (r, c) in occupied:
                             continue
-                        merge = next((m for m in merges if m.min_row <= r <= m.max_row and m.min_col <= c <= m.max_col), None)
-                        end = min(merge.max_row, stop if r >= start else depth) if merge else r
-                        width = merge.max_col - c + 1 if merge else 1
-                        value = ws.cell(merge.min_row, merge.min_col).value if merge else ws.cell(r, c).value
-                        cells.append(TableCell(selected[r], c - 1, "" if value is None else str(value), end - r + 1, width, r <= depth))
+                        merge = merge_at(r, c)
+                        end = min(merge[3], stop if r >= start else depth) if merge else r
+                        width = merge[2] - c + 1 if merge else 1
+                        cell = value(merge[1], merge[0], merge) if merge else value(r, c)
+                        cells.append(TableCell(selected[r], c - 1, "" if cell is None else str(cell), end - r + 1, width, r <= depth))
                         occupied.update((rr, cc) for rr in range(r, end + 1) for cc in range(c, c + width))
                 table = Table(len(physical), columns, tuple(cells), ws.title)
                 blocks.append(ParsedBlock(table.plain_text(), "table", table=table, line_range=(start, stop)))
