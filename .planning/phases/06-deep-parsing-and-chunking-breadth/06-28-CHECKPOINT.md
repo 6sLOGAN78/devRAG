@@ -17,3 +17,7 @@ December 11, 2026. Tencent LKEAP and SoMark can be selected as operator-configur
 - Phase 4 B-36 closed on December 12 after all three clean-room runs passed.
 - Phase 5 passed its automated gate and the user accepted its validation exceptions on December 11.
 - The rebuilt stack produced Chrome evidence for both saved parser selections with unavailable providers and passed the two deterministic DeepDoc fixture tests. Provider-specific worker-to-index evidence and live checks require the configured services and a new approved submission budget (previous actual count 9/8). The final 06-30 verification depends on that evidence. B-41 records optional runtime assets from the host rebuild.
+
+## December 20 resume
+
+The new budget packet is approved. The focused local run passed 32 tests in 38.49 s, followed by 585 Phase 6 local passes. Tencent LKEAP and SoMark credentials/endpoints remain unset; no cloud parser submissions were made for these services. After the OpenDataLoader test, the remaining four new parser slots stay available within the recorded allowance. See [gate evidence](06-GATE-LOG.md).

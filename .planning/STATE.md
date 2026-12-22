@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 4 and Phase 5 verification complete. Phase 6 plans 06-28 and 06-29 have local evidence and await the provider gate.
-last_updated: "2026-12-12"
-last_activity: 2026-12-12 -- Phase 6 local scanned-PDF citation journey passed
+stopped_at: Phase 6 local and selected live evidence advanced. Remaining configured cloud parser services, continuous live OpenDataLoader journey, and final human acceptance are open.
+last_updated: "2026-12-20"
+last_activity: 2026-12-20 -- Phase 6 real vision, enrichment, RAPTOR, résumé, cited answers and hybrid retrieval passed
 progress:
   total_phases: 8
   completed_phases: 5
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-05)
 
 **Core value:** A user can upload a document into a knowledge base and get an accurate, cited answer to a question about it, end-to-end through the real pipeline (parse, chunk, embed, index, hybrid retrieve, rerank, generate), with no mocked stages.
-**Current focus:** Phase 6 stack verification for Tencent LKEAP, SoMark, OpenDataLoader and figure captions.
+**Current focus:** Phase 6 remaining real optional backend verification and final exit gate.
 
 ## Current Position
 
 Phase: 6 (deep-parsing-and-chunking-breadth) — EXECUTING
 Plan: 28 of 30. Plans 01–27 are functionally complete.
-Status: Plans 06-28 and 06-29 passed focused browser verification against the rebuilt Docker stack. Figure captions passed the browser-to-worker and document-asset check. The OpenDataLoader runtime fixture, live providers and Phase 6 exit checks remain open.
+Status: Plans 06-28 and 06-29 passed local verification. Actual OpenRouter figure/picture/DOCX captions, enrichment, RAPTOR, résumé, and cited answers passed, including real BGE-M3 embeddings and local TEI reranking. Tencent LKEAP, SoMark, PaddleOCR, Mistral, the continuous OpenDataLoader journey, real PPTX caption confirmation and final acceptance remain open.
 Prior checks: All six Phase 5 UAT checks are complete. The user accepted Phase 5 and its validation exceptions on December 11, 2026. The user accepted the Phase 4 PDF page cap and shared text-block highlights. All three Phase 4 clean-room runs passed and B-36 is resolved.
-Current checkpoint: `06-GATE-LOG.md` records 31 focused passes and a Chrome journey from scanned PDF to its cited page. The prior parser packet recorded 9 submissions against 8 approved with zero paid calls. A newly approved submission allowance is needed for live parsing.
-Last activity: 2026-12-12. Three Phase 4 clean-room runs passed under the approved memory scope. Runs 2 and 3 are in `ragflow-logs/phase4-clean-room/remaining-runs.log`. The total reserved for OpenRouter was $0.7782 against the $1 cap. The app and worker returned to their regular Compose configuration.
+Current checkpoint: `06-GATE-LOG.md` records 585 Phase 6 local passes, full unit and web passes, and the selected real checks. The new $1 / six-parser approval has $0.578 reserved, $0.01145779 reported successful spend, 2/6 new parser submissions, and 6/6 vision requests. Historical 9/8 parser exception retained.
+Last activity: 2026-12-20. Reclaimed Docker build cache, verified OpenDataLoader against a real one-page PDF and replayed the result through the worker. Restored existing Docker services, fixed invalid vision registration PNG and implemented opt-in Office image captions. Rebuilt app and worker with healthy regular Compose profiles. All 1,017 ordinary E2E and 57 local ingress tests passed. The sustained executor gate passed after all 1,017 ordinary E2E tests on one worker with DEV_EXECUTOR_MEM_LIMIT=768m in local docker/.env (382.6 MiB peak). An unmetered Models save failed outside the relay. No incremental charge appeared in the key report. See 06-GATE-LOG.md before any further live run.
 
 Progress: 173 of 176 currently planned execution plans functionally complete. Phase 6 is at 27 of 30.
 
@@ -259,8 +259,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-11
-Stopped at: The rebuilt stack passed focused browser and parser integration checks. Figure captions passed through the worker and index. Plan 06-28 still needs configured provider evidence, and plan 06-29 still needs the pinned OpenDataLoader fixture. Live provider checks await budget and credentials.
+Last session: 2026-12-20
+Stopped at: Real OpenRouter vision, enrichment, résumé, RAPTOR and cited-answer checks passed. The approved OpenDataLoader 2.6.0 offline conversion and separate Chrome-to-index replay passed. Cloud provider endpoints remain missing. The separate live packet is approved and its retained ledger is current; the approved vision cap is exhausted.
 Resume file: .planning/phases/06-deep-parsing-and-chunking-breadth/06-29-CHECKPOINT.md
 
 2026-10-27 full-access resume: B-39/B-40 conditions no longer reproduce. Project guard confirms existing containers belong to this checkout; all devrag services are healthy. Approved BGE model/revision, AVX2, 3 GiB and cpuset 0,2,4,6 verified. Final row runs in durable 05-RERANK-RECOVERY.log with 05-RERANK-BGE-RECOVERY.samples.json per repetition. Full unit suite runs separately on cores 8–15 in 05-UNIT-RECOVERY.log. No paid inference repeated.

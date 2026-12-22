@@ -32,3 +32,11 @@ The Phase 3 folder-only drop now leaves the upload dialog closed. After deleting
 All 1,012 non-live Python integration cases passed across three runs. The wider run passed 989 cases and hit eight setup errors while TEI was unavailable. The serial suite passed all 15 cases. The approved TEI image and BGE revision `2cfc18c9415c912f9d8155881c133215df768a70` were restored, and the active ONNX weight matched SHA-256 `15b9a8c3da82eddf263df571281166e00e9308fe19d077084b642ebfcaf06d2b`. All eight TEI integrations and the stack-level retrieval journey then passed in the focused rerun. The Docker stack, including DeepDoc and TEI, is healthy. No live provider calls occurred.
 
 External SMTP receipt is the remaining manual check in Phases 2–4. The Phase 4 clean-room repeat passed on December 12.
+
+## December 20 resume
+
+Real PDF figure captioning passed with the annotated orchard harvest of 9100 kg, original page 2 geometry and owned PNG. Real standalone picture and DOCX captioning also passed. The executor now supports opt-in captioning of extracted DOCX/PPTX figures with a dedicated `office_image_model` setting. OpenDataLoader 2.6.0 has a resolved CPU candidate dependency set, but no configured real service or audited model runtime. See [gate evidence](06-GATE-LOG.md); the plan remains open for the real OpenDataLoader fixture.
+
+### December 20 OpenDataLoader verification and disk recovery
+
+Docker reclaimed 10.85 GB of unused build cache. Container IDs, tagged images and volume names matched across cleanup. Free disk rose from 5.12 GiB to 16.16 GiB before acquisition and settled near 14 GiB with the pinned runtime retained. The [approved one-page OpenDataLoader trial](06-29-ODL-VERIFICATION.md) passed. The retained response passed the DeepDoc regression and a separate Chrome-to-index replay. Normal Compose settings were restored. All nine services were healthy, 45 focused checks passed in 28.31 s, and CI passed 7/7. The allowance now records 2/6 parser submissions, with $0 incremental spend. The real cloud services and the live application journey remain open. No further OpenDataLoader conversion is covered by this single-test approval.
