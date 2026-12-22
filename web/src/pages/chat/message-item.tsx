@@ -1,4 +1,5 @@
 import { CircleAlert, CircleSlash, Loader2, SearchX } from "lucide-react";
+import { memo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { AvatarInitials } from "@/components/avatar-initials";
 import { MessageMarkdown } from "@/components/markdown-content";
@@ -7,14 +8,20 @@ import type { AssistantDetail, ChatMessage, Feedback } from "@/services/chat-ser
 import { FeedbackButtons } from "./feedback-buttons";
 import { SourceChips } from "./source-chips";
 
+/**
+ * Callbacks take the message (or its id) so the list can pass one stable function to every item. With stable props,
+ * `memo` keeps past messages from re-rendering and re-parsing Markdown on every streamed token.
+ */
 export interface MessageItemProps {
-  assistant: AssistantDetail; message: ChatMessage; streaming?: boolean; openIndex?: number | null; onOpenSource?: (index: number, trigger: HTMLElement) => void;
-  onFeedback?(value: Feedback): Promise<void>;
+  assistant: AssistantDetail; message: ChatMessage; streaming?: boolean; openIndex?: number | null;
+  onOpenSource?: (message: ChatMessage, index: number, trigger: HTMLElement) => void;
+  onFeedback?(messageId: string, value: Feedback): Promise<void>;
 }
-const ignoreSource = () => {};
 const USAGE_COPY = { estimated: "chat.message.tokensApprox", measured: "chat.message.tokens" };
-export function MessageItem({ assistant, message, streaming = false, openIndex, onOpenSource = ignoreSource, onFeedback }: MessageItemProps) {
+export const MessageItem = memo(function MessageItem({ assistant, message, streaming = false, openIndex, onOpenSource: openSource, onFeedback: feedback }: MessageItemProps) {
   const { t } = useTranslation();
+  const onOpenSource = useCallback((index: number, trigger: HTMLElement) => openSource?.(message, index, trigger), [openSource, message]);
+  const onFeedback = useCallback((value: Feedback) => feedback ? feedback(message.id, value) : Promise.resolve(), [feedback, message.id]);
   const tokensKey = USAGE_COPY[message.usage?.estimated ? "estimated" : "measured"];
   if (message.role === "user") return <article aria-label={t("chat.message.you")} data-testid="message-user" data-message-id={message.id} className="ml-auto max-w-xl whitespace-pre-wrap break-words rounded-lg bg-muted px-4 py-2 text-base">{message.content}</article>;
   const showMeta = !streaming && message.finish !== "failed" && !(message.finish === "stopped" && !message.content);
@@ -31,7 +38,7 @@ export function MessageItem({ assistant, message, streaming = false, openIndex, 
         {message.latencyMs !== null && message.usage !== null ? <span aria-hidden="true"> · </span> : null}
         {message.usage !== null ? <span data-testid="message-tokens">{t(tokensKey, { count: message.usage.total })}</span> : null}
       </p> : null}
-      {!streaming && message.finish === "complete" && !message.empty && onFeedback ? <FeedbackButtons messageId={message.id} value={message.feedback} onChange={onFeedback} /> : null}
+      {!streaming && message.finish === "complete" && !message.empty && feedback ? <FeedbackButtons messageId={message.id} value={message.feedback} onChange={onFeedback} /> : null}
     </div>
   </article>;
-}
+});
