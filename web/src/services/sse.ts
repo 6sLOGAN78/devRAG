@@ -14,7 +14,9 @@ export interface StreamOptions {
 const networkError = () => new ApiError({ code: -1, status: 0, kind: "network", message: "The answer stream was interrupted." });
 
 /** Authenticated same-origin POST stream; the caller's controller owns stop and unmount. */
-export async function postEventStream({ url, body, signal, idleMs = 60000, maxBufferBytes = 1048576, onFrame }: StreamOptions): Promise<"done" | "aborted"> {
+export const MAX_EVENT_BYTES = 1048576;
+
+export async function postEventStream({ url, body, signal, idleMs = 60000, maxBufferBytes = MAX_EVENT_BYTES, onFrame }: StreamOptions): Promise<"done" | "aborted"> {
   if (!isSameOrigin(url, undefined)) throw networkError();
   if (signal?.aborted) return "aborted";
   if (!Number.isFinite(idleMs) || idleMs <= 0 || !Number.isSafeInteger(maxBufferBytes) || maxBufferBytes < 1) throw networkError();
