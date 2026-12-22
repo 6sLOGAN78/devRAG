@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from bs4 import BeautifulSoup, Comment, Tag
+from bs4 import BeautifulSoup, CData, Comment, NavigableString, Tag
 
 from rag.parsers.errors import FileDamaged, FileTooLarge, NoReadableText
 from rag.parsers.txt import _decode
@@ -12,16 +12,61 @@ from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
 
 _DROP = ("script", "style", "noscript", "template", "head")
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
-_BLOCKS = [*sorted(_HEADINGS), "p", "li", "pre", "blockquote", "tr"]
-_BLOCK_SET = frozenset(_BLOCKS)
+# Every block-level container. Its direct text runs become one block; child containers are walked in document order, so nested
+# content is neither duplicated nor dropped (audit R2 CR-04). Any other element is inline and contributes to the enclosing run.
+_CONTAINERS = frozenset({
+    "html", "body", "main", "article", "section", "div", "header", "footer", "nav", "aside", "address", "form", "fieldset",
+    "p", "li", "ul", "ol", "dl", "dd", "dt", "blockquote", "figure", "figcaption", "details", "summary", "table", "thead",
+    "tbody", "tfoot", "caption", "td", "th", "center", "hr", "menu",
+})
+_TEXT_TYPES = (NavigableString, CData)
 
 
 def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
-def _has_block_child(tag: Tag) -> bool:
-    return tag.name not in ("tr", "pre") and tag.find(_BLOCKS) is not None
+def _walk(root: Tag) -> list[ParsedBlock]:
+    """Iterative document-order walk; the parser's own depth limit bounds the frame stack."""
+    blocks: list[ParsedBlock] = []
+
+    def flush(run: list[str]) -> None:
+        text = " ".join(" ".join(run).split())
+        if text:
+            blocks.append(ParsedBlock(text, "text"))
+        run.clear()
+
+    # frame: (children iterator, text run, owns the run)
+    frames: list[tuple[object, list[str], bool]] = [(iter(root.children), [], True)]
+    while frames:
+        children, run, owner = frames[-1]
+        child = next(children, None)  # type: ignore[call-overload]
+        if child is None:
+            frames.pop()
+            if owner:
+                flush(run)
+            continue
+        if not isinstance(child, Tag):
+            if type(child) in _TEXT_TYPES and (piece := str(child).strip()):
+                run.append(piece)
+            continue
+        if child.name == "tr":
+            flush(run)
+            text = "\t".join(t for t in (_text(c) for c in child.find_all(["td", "th"])) if t)
+            if text:
+                blocks.append(ParsedBlock(text, "text"))
+        elif child.name in _HEADINGS or child.name == "pre":
+            flush(run)
+            text = _text(child)
+            if text:
+                level = int(child.name[1]) if child.name in _HEADINGS else 0
+                blocks.append(ParsedBlock(text, "heading" if level else "text", heading_level=level))
+        elif child.name in _CONTAINERS:
+            flush(run)
+            frames.append((iter(child.children), [], True))
+        else:
+            frames.append((iter(child.children), run, False))  # inline: shares the enclosing run
+    return blocks
 
 
 def parse(
@@ -51,25 +96,7 @@ def parse_markup(data: bytes) -> list[ParsedBlock]:
         node.extract()
     for tag in soup.find_all(_DROP):
         tag.decompose()
-    blocks: list[ParsedBlock] = []
-    consumed: set[int] = set()
-    for tag in soup.find_all(_BLOCKS):
-        if any(id(parent) in consumed for parent in tag.parents):
-            continue
-        if tag.name == "tr":
-            consumed.add(id(tag))
-            text = "\t".join(t for t in (_text(c) for c in tag.find_all(["td", "th"])) if t)
-        elif _has_block_child(tag):
-            continue
-        else:
-            text = _text(tag)
-        if text:
-            level = int(tag.name[1]) if tag.name in _HEADINGS else 0
-            blocks.append(ParsedBlock(text, "heading" if level else "text", heading_level=level))
-    if not blocks:
-        fallback = _text(soup)
-        if fallback:
-            blocks.append(ParsedBlock(fallback))
+    blocks = _walk(soup)
     if not blocks:
         raise NoReadableText()
     return blocks

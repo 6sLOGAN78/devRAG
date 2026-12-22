@@ -114,3 +114,37 @@ def test_epub_xml_still_returns_the_parsed_root():
 
     root = epub_archive.xml(b'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Lighthouse 52</p></body></html>')
     assert root.tag == "{http://www.w3.org/1999/xhtml}html" and "".join(root.itertext()) == "Lighthouse 52"
+
+
+# ---------------------------------------------------------------- CR-04: HTML text outside p/li is kept
+
+
+def _markup_texts(markup: str) -> list[str]:
+    from rag.parsers.html import parse_markup
+
+    return [block.text for block in parse_markup(markup.encode("utf-8"))]
+
+
+def test_html_keeps_div_text_when_a_list_is_present_gmail_body():
+    texts = _markup_texts('<html><body><div dir="ltr"><div>Hi Bob, the invoice total is 4200 EUR.</div><div>Items:</div>'
+                          "<ul><li>apples</li></ul></div></body></html>")
+    joined = "\n".join(texts)
+    assert "the invoice total is 4200 EUR." in joined and "Items:" in joined and "apples" in joined
+    assert joined.index("4200 EUR") < joined.index("Items:") < joined.index("apples")
+
+
+def test_html_keeps_lead_text_before_a_nested_paragraph_without_duplicating_it():
+    texts = _markup_texts("<ul><li>Lead text <p>inner para</p> tail</li></ul>")
+    joined = " ".join(texts)
+    assert "Lead text" in joined and "inner para" in joined and "tail" in joined
+    assert joined.count("inner para") == 1 and joined.index("Lead text") < joined.index("inner para") < joined.index("tail")
+
+
+def test_html_bare_body_text_td_and_headings_survive_next_to_paragraphs():
+    from rag.parsers.html import parse_markup
+
+    blocks = parse_markup(b"<body>Opening line<h2>Owner</h2><p>Para</p><table><tr><td>Cell <b>52</b></td><td>73</td></tr></table>"
+                          b"<span>Closing span</span><script>secret()</script></body>")
+    texts = [b.text for b in blocks]
+    assert texts == ["Opening line", "Owner", "Para", "Cell 52\t73", "Closing span"]
+    assert blocks[1].kind == "heading" and blocks[1].heading_level == 2
