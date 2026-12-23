@@ -114,11 +114,13 @@ def prepare_turn(settings: Settings, principal: Principal, request: Mapping[str,
         raise ServiceError(Kind.CONFLICT, reasons.DATASETS_UNAVAILABLE, "the bound datasets are unavailable")
     session_id = request.get("session_id")
     if session_id is None:
+        # Guard first: a throttled caller must not leave a new session behind (audit R1 L-01).
+        conversation_service.chat_rate_guard(settings, binding.tenant_id, principal.user_id)
         session = conversation_service.create_session(principal, chat_id, question[:60])
         session_id = session["id"]
     else:
         conversation_service.get_session(principal, chat_id, session_id, limit=1)
-    conversation_service.chat_rate_guard(settings, binding.tenant_id, principal.user_id)
+        conversation_service.chat_rate_guard(settings, binding.tenant_id, principal.user_id)
     lock = conversation_service.acquire_turn(settings, session_id)
     try:
         _user_message_id, history = conversation_service.append_user_message(principal, chat_id, session_id, question, settings.chat)

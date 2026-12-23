@@ -260,3 +260,11 @@ def test_hits_that_fit_no_context_budget_get_the_empty_response(world: World, fa
     assert final["empty"] is True and final["answer"] == empty_text
     assert final["reference"]["chunks"] == [] and fake.chat_requests() == []
     assert stored(world, chat, final["session_id"])[-1]["content"] == empty_text
+
+
+def test_rate_limited_turn_creates_no_session(world: World) -> None:
+    """Audit R1 L-01: the rate guard runs before a new session is created."""
+    chat = new_chat(world, bound=False)
+    limited = dataclasses.replace(world.embed_settings, chat=dataclasses.replace(world.embed_settings.chat, rate_max=0))
+    error = refused(lambda: turns.prepare_turn(limited, principal_of(world.owner), {"chat_id": chat, "message": "hello"}), "rate_limited")
+    assert error.kind is Kind.RATE_LIMITED and sessions.list_sessions(principal_of(world.owner), chat)["total"] == 0
