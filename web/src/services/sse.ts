@@ -13,7 +13,6 @@ export interface StreamOptions {
 }
 const networkError = () => new ApiError({ code: -1, status: 0, kind: "network", message: "The answer stream was interrupted." });
 
-/** Authenticated same-origin POST stream; the caller's controller owns stop and unmount. */
 /**
  * Largest single SSE event accepted: 32 MiB. The chat final frame carries the whole reference
  * (`api/apps/sse_frames.py` final_frame <- `chat_turn_service.final_view` <- `chat_turn_reference.reference`).
@@ -30,6 +29,7 @@ const networkError = () => new ApiError({ code: -1, status: 0, kind: "network", 
  */
 export const MAX_EVENT_BYTES = 32 * 1048576;
 
+/** Authenticated same-origin POST stream; the caller's controller owns stop and unmount. */
 export async function postEventStream({ url, body, signal, idleMs = 60000, maxBufferBytes = MAX_EVENT_BYTES, onFrame }: StreamOptions): Promise<"done" | "aborted"> {
   if (!isSameOrigin(url, undefined)) throw networkError();
   if (signal?.aborted) return "aborted";
