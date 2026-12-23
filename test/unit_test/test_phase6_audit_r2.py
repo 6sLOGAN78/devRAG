@@ -725,3 +725,53 @@ def test_operator_backend_size_cap_counts_raw_network_bytes(monkeypatch):
         backend_registry.request_json(backend_registry.BackendEndpoint("http://docling:5001", "1.0"), "/v1/convert/file", b"%PDF-1.4\n", {},
                                       transport=transport)
     assert len(sent) <= 34
+
+
+def _tall_header_sheet(path, depth: int, rows: int) -> None:
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Tall"
+    ws.cell(1, 1).value, ws.cell(1, 2).value = "Header", "Second"
+    for r in range(depth + 1, depth + rows + 1):
+        ws.cell(r, 1).value, ws.cell(r, 2).value = str(r), "v"
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    with zipfile.ZipFile(buffer) as src, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            data = src.read(info)
+            if info.filename == "xl/worksheets/sheet1.xml":
+                data = data.replace(b"</sheetData>", b"</sheetData>" + _merges(f"A1:A{depth}").encode(), 1)
+            dst.writestr(info, data)
+
+
+def test_table_method_refuses_a_tall_merged_header_that_would_leave_few_data_rows(tmp_path, monkeypatch):
+    path = tmp_path / "tall.xlsx"
+    _tall_header_sheet(path, 200, 50)  # two columns: 256-row windows, a 200-row header leaves 56 data rows per table
+    _no_tables_built(monkeypatch)
+    with pytest.raises(FileTooLarge):
+        _tables(path)
+
+
+def test_table_method_counts_repeated_header_cells_across_windows_against_the_cell_cap(tmp_path, monkeypatch):
+    from rag.parsers import xlsx
+    from rag.parsers.types import ParseLimits
+
+    path = tmp_path / "tall-ok-depth.xlsx"
+    _tall_header_sheet(path, 128, 6000)  # depth 128 is allowed; 47 windows each repeat 128 nearly empty header rows
+    _no_tables_built(monkeypatch)
+    with pytest.raises(FileTooLarge):  # source cells ~12,128 fit 20,000; emitted cells ~24,000 do not
+        list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True, limits=ParseLimits(xlsx_max_cells=20_000)))
+
+
+def test_window_charge_includes_the_sheet_title_in_utf8_bytes_and_every_cell():
+    from rag.parsers.xlsx import _WindowBudget
+
+    budget = _WindowBudget(max_cells=10, max_text_bytes=100)
+    budget.charge("Ü" * 31, columns=2, header_rows=1, header_bytes=10, rows=2, row_bytes=10)
+    assert (budget.bytes, budget.cells) == (62 + 1 + 10 + 10, 6)
+    with pytest.raises(FileTooLarge):
+        budget.charge("Ü" * 31, columns=2, header_rows=1, header_bytes=10, rows=2, row_bytes=10)
+    with pytest.raises(FileTooLarge):
+        _WindowBudget(max_cells=5, max_text_bytes=10**6).charge("t", columns=2, header_rows=1, header_bytes=0, rows=2, row_bytes=0)
