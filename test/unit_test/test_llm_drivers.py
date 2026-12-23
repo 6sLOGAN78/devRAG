@@ -307,6 +307,34 @@ async def test_a_loopback_base_url_is_refused_when_private_addresses_are_not_all
     assert fake_provider.requests == []
 
 
+@pytest.mark.parametrize("streaming", [False, True], ids=["chat", "stream"])
+async def test_base_url_dns_lookup_runs_off_the_event_loop(monkeypatch, streaming):
+    """Audit R1 M-02: the SSRF guard's getaddrinfo must not block the request loop; refusal semantics are unchanged."""
+    import asyncio
+
+    from common.net import url_guard
+
+    on_loop: list[bool] = []
+
+    def resolve(_host, _port):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        raise OSError("lookup failed")
+
+    monkeypatch.setattr(url_guard, "_default_resolve", resolve)
+    llm = make("OpenAI-API-Compatible", "m", "http://chat-host.invalid:8000/v1", allow_private=False)
+    with pytest.raises(ModelException) as info:
+        if streaming:
+            _ = [p async for p in llm.async_chat_streamly("s", HISTORY, {})]
+        else:
+            await llm.async_chat("s", HISTORY, {})
+    assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and "unresolvable" in info.value.safe_message
+    assert on_loop and not any(on_loop)
+
+
 # --- interface and lazy import ----------------------------------------------------------------------------------
 def test_base_declares_the_four_chat_methods_and_last_usage():
     for name in ("chat", "async_chat", "chat_streamly", "async_chat_streamly"):

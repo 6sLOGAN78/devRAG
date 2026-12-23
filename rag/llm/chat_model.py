@@ -25,6 +25,7 @@ import logging
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,6 +50,9 @@ ALLOWED_GEN_CONF_KEYS = frozenset(
     }
 )  # fmt: skip
 _BODY_LIMIT = 65536
+# The base-URL guard resolves the host with blocking getaddrinfo (no timeout). The async drivers run on the request's event
+# loop, so the check runs here instead: a slow resolver can occupy this small pool, never the loop (audit R1 M-02).
+_GUARD_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm-url-guard")
 _PLACEHOLDER_KEY = "not-needed"  # providers that need no key still require the SDK to be given one
 _litellm_ready = False
 
@@ -330,7 +334,7 @@ class LiteLLMBase(Base):
         return kwargs
 
     async def _attempt(self, session: _Session, state: dict[str, Any], messages: list[dict[str, Any]], gen_conf: Mapping[str, Any] | None, *, stream: bool) -> Any:
-        state["validated"] = self._check_target(state.get("validated"))
+        state["validated"] = await asyncio.get_running_loop().run_in_executor(_GUARD_EXECUTOR, self._check_target, state.get("validated"))
         session.capture.reset()
         failure: ModelException | None = None
         try:
