@@ -490,3 +490,31 @@ def test_figure_caption_with_real_markup_is_still_refused(caption):
     image = ParsedAsset.from_png(b"\x89PNG\r\n\x1a\nfixture", width=4, height=4, page=1)
     with pytest.raises(NoReadableText):
         caption_figures([ParsedBlock("", boxes=(PageBox(1, 0, 0, 1, 1),), layout_label="Figure", assets=(image,))], lambda *_: caption, lambda: None)
+
+
+# ---------------------------------------------------------------- WR-09: enrichment past the chunk cap is skipped, not fatal
+
+
+def test_enrichment_over_the_chunk_cap_is_skipped_with_a_progress_note_and_no_model_call(monkeypatch):
+    from types import SimpleNamespace
+
+    from rag.svr import pipeline
+    from rag.svr.enrichment import MAX_ENRICHED_CHUNKS
+
+    notes = []
+    monkeypatch.setattr(pipeline.task_service, "set_progress", lambda task_id, progress, message: notes.append(message))
+    ctx = SimpleNamespace(task_id="t" * 32)
+    assert pipeline._within_enrichment_cap(ctx, MAX_ENRICHED_CHUNKS, "keywords and questions") is True
+    assert notes == []
+    assert pipeline._within_enrichment_cap(ctx, MAX_ENRICHED_CHUNKS + 1, "keywords and questions") is False
+    assert notes and "keywords and questions" in notes[0] and str(MAX_ENRICHED_CHUNKS) in notes[0]
+
+
+def test_pipeline_uses_the_enrichment_cap_helper_instead_of_failing_the_task():
+    import inspect
+
+    from rag.svr import pipeline
+
+    source = inspect.getsource(pipeline.run_pipeline)
+    assert source.count("_within_enrichment_cap(") == 3
+    assert "len(chunks) > MAX_ENRICHED_CHUNKS" not in source
