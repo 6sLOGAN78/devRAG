@@ -99,9 +99,9 @@ export function AssistantForm({ assistant, models, rerankModels, datasets, pendi
         <AvatarPicker name={values.name} value={values.icon} onChange={(value) => set("icon", value)} disabled={busy} onBusyChange={setPictureBusy} />
         <ChoiceGroup testId="assistant-visibility" legend={t("assistant.field.visibility")} name={`${base}-visibility`} value={values.permission} onChange={(value) => set("permission", value === "team" ? "team" : "me")} disabled={busy} options={[
           { value: "me", title: t("assistant.visibility.meTitle"), description: t("assistant.visibility.meBody"), testId: "assistant-visibility-me" },
-          { value: "team", title: t("assistant.visibility.teamTitle"), description: t("assistant.visibility.teamBody", { workspace: workspace?.name }), disabled: privateSelected, badge: privateSelected ? t("assistant.visibility.needsShared") : undefined, testId: "assistant-visibility-team" },
+          { value: "team", title: t("assistant.visibility.teamTitle"), description: t("assistant.visibility.teamBody", { workspace: workspace?.name }), disabled: privateSelected, badge: privateSelected ? t("assistant.visibility.needsShared") : undefined, describedBy: privateSelected ? `${base}-share-reason` : undefined, testId: "assistant-visibility-team" },
         ]} />
-        {privateSelected ? <p data-testid="assistant-share-reason" className="text-xs text-muted-foreground">{t("assistant.visibility.reason")}</p> : null}
+        {privateSelected ? <p id={`${base}-share-reason`} data-testid="assistant-share-reason" className="text-xs text-muted-foreground">{t("assistant.visibility.reason")}</p> : null}
         {assistant?.permission === "team" ? <Alert variant="info" data-testid="assistant-narrowing-info"><p>{t("assistant.visibility.narrowingInfo")}</p>{assistant.createdBy !== userId ? <p>{t("assistant.visibility.narrowingCreator")}</p> : null}</Alert> : null}
       </fieldset>
       <fieldset disabled={busy} className="grid gap-2"><legend className="mb-2 text-sm font-semibold">{t("assistant.group.knowledge")}</legend>

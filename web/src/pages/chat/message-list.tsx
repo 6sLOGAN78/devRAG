@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown } from "lucide-react";
 import { ErrorState } from "@/components/error-state";
@@ -23,6 +23,11 @@ export function MessageList({ assistant, sessionId, session, loading, error, onR
   const earlier = useSessionRequest(assistant.id, sessionId, before, before !== undefined);
   const messages = [...new Map([...older, ...(session?.messages ?? []), ...extraMessages].map((message) => [message.id, message])).values()];
   const stick = useStickToBottom(container, [messages.length, messages.at(-1)?.content], anchor.current !== null);
+  // The parent passes fresh closures on every streamed frame. Stable forwarders keep memoised items from re-rendering.
+  const latest = useRef({ onOpenSource, onFeedback });
+  useLayoutEffect(() => { latest.current = { onOpenSource, onFeedback }; });
+  const openSource = useCallback((message: ChatMessage, index: number, trigger: HTMLElement) => latest.current.onOpenSource?.(message, index, trigger), []);
+  const giveFeedback = useCallback(async (messageId: string, value: Feedback) => { await latest.current.onFeedback?.(messageId, value); }, []);
   const previousSend = useRef(sendVersion);
   useLayoutEffect(() => { if (previousSend.current !== sendVersion) { previousSend.current = sendVersion; stick.jump(); } }, [sendVersion, stick.jump]);
   useEffect(() => {
@@ -50,6 +55,6 @@ export function MessageList({ assistant, sessionId, session, loading, error, onR
     {assistant.promptConfig.prologue ? <p data-testid="message-greeting" className="whitespace-pre-wrap break-words text-base">{assistant.promptConfig.prologue}</p> : !sessionId ? <p data-testid="chat-draft" className="text-sm text-muted-foreground">{t("chat.draft.hint")}</p> : null}
     {loading ? <div data-testid="message-skeleton" className="grid gap-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : null}
     {error ? <ErrorState heading={t("chat.error.listHeading")} onAction={onRetry} /> : null}
-    {messages.map((message) => <MessageItem key={message.id} assistant={assistant} message={message} streaming={streamingMessageId === message.id} openIndex={openMessageId === message.id ? openIndex : null} onOpenSource={onOpenSource ? (index, trigger) => onOpenSource(message, index, trigger) : undefined} onFeedback={onFeedback && /^[a-f0-9]{32}$/.test(message.id) ? (value) => onFeedback(message.id, value) : undefined} />)}
+    {messages.map((message) => <MessageItem key={message.id} assistant={assistant} message={message} streaming={streamingMessageId === message.id} openIndex={openMessageId === message.id ? openIndex : null} onOpenSource={onOpenSource ? openSource : undefined} onFeedback={onFeedback && /^[a-f0-9]{32}$/.test(message.id) ? giveFeedback : undefined} />)}
   </div>{!stick.atBottom ? <Button variant="outline" data-testid="message-jump" className="absolute bottom-2 left-1/2 -translate-x-1/2" onClick={stick.jump}><ArrowDown aria-hidden="true" />{t("chat.message.jump")}</Button> : null}</div>;
 }

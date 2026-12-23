@@ -14,7 +14,23 @@ export interface StreamOptions {
 const networkError = () => new ApiError({ code: -1, status: 0, kind: "network", message: "The answer stream was interrupted." });
 
 /** Authenticated same-origin POST stream; the caller's controller owns stop and unmount. */
-export async function postEventStream({ url, body, signal, idleMs = 60000, maxBufferBytes = 1048576, onFrame }: StreamOptions): Promise<"done" | "aborted"> {
+/**
+ * Largest single SSE event accepted: 32 MiB. The chat final frame carries the whole reference
+ * (`api/apps/sse_frames.py` final_frame <- `chat_turn_service.final_view` <- `chat_turn_reference.reference`).
+ * Server bounds that size it:
+ *   - at most 30 cited chunks (`dialog_rules.py`, top_n 1..30);
+ *   - a RAPTOR summary lists at most 200 leaves (`raptor_visibility.MAX_LEAVES_PER_SUMMARY`); lists may overlap
+ *     across summaries, so up to 30 x 200 = 6000 leaf entries;
+ *   - per leaf: content <= 512 code points (<= 2 KiB UTF-8, `ensure_ascii=False`), doc_name <= 255 code points
+ *     (`upload_rules.MAX_NAME_LENGTH`, <= 1 KiB), three ids (<= 192 B) and keys: about 3.4 KiB before positions;
+ *   - 6000 x 3.4 KiB ~= 20 MiB, plus 30 chunk bodies (chunk_token_num <= 8192, ~4 MiB worst) and the answer
+ *     (max_tokens <= 8192, well under 1 MiB).
+ * That leaves ~8 MiB for leaf `positions`, which the server does not bound (~25 boxes of ~55 B per leaf).
+ * A frame past this is rejected as a network error; `useChatTurn` then refetches the stored message.
+ */
+export const MAX_EVENT_BYTES = 32 * 1048576;
+
+export async function postEventStream({ url, body, signal, idleMs = 60000, maxBufferBytes = MAX_EVENT_BYTES, onFrame }: StreamOptions): Promise<"done" | "aborted"> {
   if (!isSameOrigin(url, undefined)) throw networkError();
   if (signal?.aborted) return "aborted";
   if (!Number.isFinite(idleMs) || idleMs <= 0 || !Number.isSafeInteger(maxBufferBytes) || maxBufferBytes < 1) throw networkError();

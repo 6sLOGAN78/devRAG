@@ -9,6 +9,8 @@ export interface ChoiceOption {
   disabled?: boolean;
   /** Short trailing word (for example "Later"); a disabled radio points at it with `aria-describedby`. */
   badge?: string;
+  /** Id of a reason line outside the group; a disabled radio adds it to `aria-describedby` after the badge. */
+  describedBy?: string;
   /** `data-testid` of the radio. */
   testId?: string;
 }
@@ -65,7 +67,7 @@ function ChoiceGroup({ legend, name, value, onChange, options, disabled = false,
               checked={checked}
               disabled={optionDisabled}
               data-testid={option.testId}
-              aria-describedby={optionDisabled && option.badge ? badgeId : undefined}
+              aria-describedby={optionDisabled ? [option.badge ? badgeId : "", option.describedBy ?? ""].filter(Boolean).join(" ") || undefined : undefined}
               onChange={() => onChange(option.value)}
               className="mt-1 size-4 shrink-0 accent-primary"
             />

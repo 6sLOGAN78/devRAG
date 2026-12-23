@@ -60,5 +60,41 @@ describe("safe answer Markdown", () => {
     const { container, rerender } = show("answer ##3$", { streaming: true }); expect(container.textContent).not.toContain("##3$");
     rerender(<MessageMarkdown text="answer ##3$$" chunks={chunks} streaming onOpenSource={vi.fn()} />); expect(screen.getByRole("button", { name: "Source 4: Report" })).toBeInTheDocument();
   });
+  it("links citations after an unmatched backtick, including in later paragraphs", () => {
+    const { container } = show("Use the ` key.##0$$\n\nSecond paragraph cites ##3$$ and ##2$$.");
+    expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["0", "3"]);
+    expect(container.textContent).not.toMatch(/##\d+\$\$/); expect(container.textContent).toContain("Use the ` key.");
+  });
+  it("links a marker right after an exclamation mark instead of making an image", () => {
+    const { container } = show("Great!##0$$"); expect(screen.getByRole("button", { name: "Source 1: Handbook" })).toBeInTheDocument();
+    expect(container.textContent).toBe("Great!1");
+  });
+  it("links a marker after a backslash instead of showing link syntax", () => {
+    const { container } = show("Escaped \\##0$$ marker"); expect(screen.getByRole("button", { name: "Source 1: Handbook" })).toBeInTheDocument();
+    expect(container.textContent).not.toContain("](#cite-"); expect(container.textContent).not.toContain("##0$$");
+  });
+  it("does not turn an author-written #cite link into a pill", () => {
+    const { container } = show("[0](#cite-0)"); expect(screen.queryByTestId("cite-pill")).toBeNull(); expect(container.textContent).toBe("0");
+  });
+  it("moves a citation written inside link text to just after the link", () => {
+    const { container } = show("[guide ##0$$](https://example.test/a) and https://example.test/b##3$$");
+    const links = screen.getAllByRole("link"); expect(links.map((link) => link.getAttribute("href"))).toEqual(["https://example.test/a", "https://example.test/b"]);
+    links.forEach((link) => expect(link.querySelector("button")).toBeNull());
+    expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["0", "3"]);
+    expect(container.textContent).not.toMatch(/##\d+\$\$/);
+  });
+  it("keeps markers in code after an unmatched backtick in an earlier paragraph", () => {
+    const { container } = show("Press ` then.\n\n`##0$$` and ##3$$");
+    expect(container.querySelector("code")?.textContent).toBe("##0$$");
+    expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["3"]);
+  });
+  it.each(["``literal ` ##0$$``", "```txt\n##0$$\n```", "~~~\n##0$$\n~~~", "```\n##0$$"])("leaves markers inside parsed code untouched: %s", (value) => {
+    const { container } = show(value); expect(container.textContent).toContain("##0$$"); expect(screen.queryByTestId("cite-pill")).toBeNull();
+  });
+  it("links prose after a closed fence", () => {
+    const { container } = show("```\n##0$$\n```\nanswer##3$$"); expect(container.querySelector("pre")?.textContent).toContain("##0$$");
+    expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["3"]);
+  });
+  it("renders adjacent markers as adjacent pills", () => { show("##0$$##3$$"); expect(screen.getAllByTestId("cite-pill").map((pill) => pill.textContent)).toEqual(["1", "4"]); });
   it("does not hold partial markers after the final frame", () => { const { container } = show("answer ##3$", { streaming: false }); expect(container.textContent).toContain("##3$"); });
 });
