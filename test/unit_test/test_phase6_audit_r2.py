@@ -684,3 +684,44 @@ def test_table_method_ordinary_sheet_has_every_row_exactly_once(tmp_path):
     blocks = _tables(path)
     rows = [c.text for b in blocks for c in b.table.cells if not c.header and c.column == 0]
     assert len(rows) == 300 and len(set(rows)) == 300
+
+
+@pytest.mark.parametrize("helper", ["request_json", "request_attachment"])
+def test_operator_backend_asks_for_identity_and_refuses_compressed_bodies(helper):
+    import gzip
+
+    import httpx
+
+    from rag.parsers import backend_registry
+
+    seen = []
+    media = "application/json" if helper == "request_json" else "application/zip"
+
+    def service(request):
+        seen.append(request.headers.get("accept-encoding"))
+        return httpx.Response(200, headers={"content-type": media, "content-encoding": "gzip"}, content=gzip.compress(b"{}"))
+
+    endpoint = backend_registry.BackendEndpoint("http://docling:5001", "1.0")
+    fields = {"request_id": "r" * 32} if helper == "request_attachment" else {}
+    with pytest.raises(backend_registry.BackendUnavailable):
+        getattr(backend_registry, helper)(endpoint, "/v1/convert/file", b"%PDF-1.4\n", fields, transport=httpx.MockTransport(service))
+    assert seen == ["identity"]
+
+
+def test_operator_backend_size_cap_counts_raw_network_bytes(monkeypatch):
+    import httpx
+
+    from rag.parsers import backend_registry
+
+    sent: list[int] = []
+
+    def body():
+        for _ in range(64):
+            sent.append(1)
+            yield b" " * (1024 * 1024)
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, headers={"content-type": "application/json"}, content=body()))
+    with pytest.raises(backend_registry.BackendUnavailable):
+        backend_registry.request_json(backend_registry.BackendEndpoint("http://docling:5001", "1.0"), "/v1/convert/file", b"%PDF-1.4\n", {},
+                                      transport=transport)
+    assert len(sent) <= 34

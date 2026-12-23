@@ -24,13 +24,24 @@ class BackendUnavailable(Exception):
 
 
 # httpx timeouts bound each read, not the whole request, so a backend sending one byte per read window never timed out (audit R2
-# WR-07). Bodies are read against this total; the worst overrun is one read window.
+# WR-07). Bodies are requested uncompressed and read with iter_raw(), so the size cap and this total deadline are checked on every
+# network read; the worst overrun is one read window. Remaining limit: response headers are read by httpx under the per-read timeout
+# only, so a configured backend that trickles its header bytes is bounded by the per-read timeout per byte, not by this total. These
+# endpoints are operator-configured; closing that would need a custom transport.
 TOTAL_DEADLINE_SECONDS = 50.0
+_IDENTITY = {"Accept-Encoding": "identity"}
 
 
 def _past(deadline: float) -> None:
     if time.monotonic() > deadline:
         raise BackendUnavailable()
+
+
+def _raw(response: httpx.Response):
+    """Body bytes as they arrive from the network; a compressed body (which could expand past the caps) is refused."""
+    if response.headers.get("content-encoding", "identity").strip().lower() not in {"", "identity"}:
+        raise BackendUnavailable()
+    return response.iter_raw()
 
 
 @dataclass(frozen=True)
@@ -55,7 +66,7 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
     """Send one PDF, never follow redirects, and cap the complete JSON response."""
     if not content.startswith(b"%PDF-") or len(content) > 100 * 1024 * 1024:
         raise BackendUnavailable()
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", **_IDENTITY}
     if endpoint.token:
         headers["Authorization"] = f"Bearer {endpoint.token}"
     try:
@@ -65,7 +76,7 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
                 if response.status_code != 200 or "application/json" not in response.headers.get("content-type", ""):
                     raise BackendUnavailable()
                 payload = bytearray()
-                for chunk in response.iter_bytes():
+                for chunk in _raw(response):
                     payload.extend(chunk)
                     _past(deadline)
                     if len(payload) > 32 * 1024 * 1024:
@@ -88,7 +99,7 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
     """Accept a bounded ZIP or poll the pinned wrapper's same-origin result."""
     if not content.startswith(b"%PDF-") or len(content) > 100 * 1024 * 1024:
         raise BackendUnavailable()
-    headers = {"Accept": "application/zip"}
+    headers = {"Accept": "application/zip", **_IDENTITY}
     if endpoint.token:
         headers["Authorization"] = f"Bearer {endpoint.token}"
     try:
@@ -125,7 +136,7 @@ def _bounded_zip(response: httpx.Response, deadline: float) -> bytes:
     if response.status_code != 200 or "application/zip" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
-    for chunk in response.iter_bytes():
+    for chunk in _raw(response):
         payload.extend(chunk)
         _past(deadline)
         if len(payload) > 32 * 1024 * 1024:
@@ -137,7 +148,7 @@ def _bounded_status(response: httpx.Response, request_id: str, deadline: float) 
     if response.status_code not in {200, 202} or "application/json" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
-    for chunk in response.iter_bytes():
+    for chunk in _raw(response):
         payload.extend(chunk)
         _past(deadline)
         if len(payload) > 4096:
