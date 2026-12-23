@@ -456,3 +456,37 @@ def test_markdown_line_ranges_do_not_drift_on_other_line_separators(tmp_path, se
     blocks = list(markdown.parse(SourceFile(path, "md", path.stat().st_size), ParseReport()))
     by_text = {b.text.strip(): b.line_range for b in blocks}
     assert by_text["# Heading"] == (3, 3) and by_text["Target fact"] == (5, 5) and len(blocks) == 3
+
+
+# ---------------------------------------------------------------- WR-06: comparison signs in a caption are not markup
+
+
+@pytest.mark.parametrize("caption", ["Revenue < budget and cost > plan", "x<5 and y>3 in 2024", "Arrow -> next step, 3 < 4"])
+def test_figure_caption_with_comparison_signs_is_kept_literally(caption):
+    from rag.parsers.assets import ParsedAsset
+    from rag.parsers.backends.figure import caption_figures, caption_office_figures
+    from rag.parsers.types import PageBox, ParsedBlock
+
+    image = ParsedAsset.from_png(b"\x89PNG\r\n\x1a\nfixture", width=4, height=4, page=1)
+    figure = ParsedBlock("", boxes=(PageBox(1, 0, 0, 1, 1),), layout_label="Figure", assets=(image,))
+    assert caption_figures([figure], lambda *_: caption, lambda: None)[0].text == caption
+    office = caption_office_figures([ParsedBlock("Slide", assets=(replace_page(image),))], lambda *_: caption, lambda: None)
+    assert office[0].text == f"Slide\n{caption}"
+
+
+def replace_page(asset):
+    from dataclasses import replace
+
+    return replace(asset, page=None)
+
+
+@pytest.mark.parametrize("caption", ["<p>Harbor light 52</p>", "Harbor <b>light</b>", "<script>alert(1)</script>", "<img src=x onerror=y>", "<br/>"])
+def test_figure_caption_with_real_markup_is_still_refused(caption):
+    from rag.parsers.assets import ParsedAsset
+    from rag.parsers.backends.figure import caption_figures
+    from rag.parsers.errors import NoReadableText
+    from rag.parsers.types import PageBox, ParsedBlock
+
+    image = ParsedAsset.from_png(b"\x89PNG\r\n\x1a\nfixture", width=4, height=4, page=1)
+    with pytest.raises(NoReadableText):
+        caption_figures([ParsedBlock("", boxes=(PageBox(1, 0, 0, 1, 1),), layout_label="Figure", assets=(image,))], lambda *_: caption, lambda: None)
