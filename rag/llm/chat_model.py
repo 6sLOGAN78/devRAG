@@ -23,11 +23,13 @@ import asyncio
 import contextlib
 import logging
 import sys
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -51,8 +53,38 @@ ALLOWED_GEN_CONF_KEYS = frozenset(
 )  # fmt: skip
 _BODY_LIMIT = 65536
 # The base-URL guard resolves the host with blocking getaddrinfo (no timeout). The async drivers run on the request's event
-# loop, so the check runs here instead: a slow resolver can occupy this small pool, never the loop (audit R1 M-02).
+# loop, so the lookup runs on this small shared pool instead (audit R1 M-02). The waiter gives up after a short deadline, and
+# each host may hold only a few workers, so one tenant's slow DNS cannot occupy the pool or the loop. Both refusals fail closed.
 _GUARD_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm-url-guard")
+_GUARD_DEADLINE_SECONDS = 5.0
+_GUARD_PER_HOST = 2
+_guard_slots: dict[str, int] = {}
+_guard_slots_lock = threading.Lock()
+
+
+def _guard_host(url: str) -> str:
+    try:
+        return (urlsplit(url.strip()).hostname or url).lower()
+    except ValueError:
+        return url
+
+
+def _take_guard_slot(host: str) -> bool:
+    with _guard_slots_lock:
+        held = _guard_slots.get(host, 0)
+        if held >= _GUARD_PER_HOST:
+            return False
+        _guard_slots[host] = held + 1
+        return True
+
+
+def _free_guard_slot(host: str) -> None:
+    with _guard_slots_lock:
+        held = _guard_slots.get(host, 0) - 1
+        if held > 0:
+            _guard_slots[host] = held
+        else:
+            _guard_slots.pop(host, None)
 _PLACEHOLDER_KEY = "not-needed"  # providers that need no key still require the SDK to be given one
 _litellm_ready = False
 
@@ -274,11 +306,15 @@ class _Session:
 
 
 class LiteLLMBase(Base):
-    def _check_target(self, validated: ValidatedUrl | None) -> ValidatedUrl | None:
-        """Validate the base URL before an attempt (and re-validate on later ones, DNS rebinding)."""
+    def _target_needs_lookup(self) -> bool:
+        """The checks that need no DNS: a missing base URL is refused, the documented public host needs no guard."""
         if not self.api_base:
             raise ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message="base URL is required for this provider")
-        if self.api_base == self.spec.default_base_url:
+        return self.api_base != self.spec.default_base_url
+
+    def _check_target(self, validated: ValidatedUrl | None) -> ValidatedUrl | None:
+        """Validate the base URL before an attempt (and re-validate on later ones, DNS rebinding)."""
+        if not self._target_needs_lookup():
             return None  # the documented public host
         try:
             if validated is None:
@@ -287,6 +323,38 @@ class LiteLLMBase(Base):
         except UnsafeBaseUrl as refused:
             reason = refused.reason
         raise ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message=f"base URL rejected: {reason}")
+
+    async def _checked_target(self, validated: ValidatedUrl | None) -> ValidatedUrl | None:
+        """``_check_target`` without blocking the event loop: inline when no DNS is needed, else on the bounded guard pool.
+
+        The slot is held until the worker thread really finishes, even when the waiter times out or is cancelled. A full
+        host or a missed deadline refuses the call (fail closed); the check is never skipped.
+        """
+        if not self._target_needs_lookup():
+            return None
+        host = _guard_host(self.api_base)
+        if not _take_guard_slot(host):
+            logger.warning("base URL lookup refused provider=%s reason=busy", self.spec.name)
+            raise ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message="base URL rejected: busy")
+        try:
+            job = _GUARD_EXECUTOR.submit(self._check_target, validated)
+        except BaseException:
+            _free_guard_slot(host)
+            raise
+        job.add_done_callback(lambda _done: _free_guard_slot(host))
+        waiter = asyncio.wrap_future(job)
+        try:
+            done, _pending = await asyncio.wait({waiter}, timeout=min(_GUARD_DEADLINE_SECONDS, self.timeout))
+        except BaseException:
+            job.cancel()  # a lookup still queued is dropped; a running one keeps its slot until it returns
+            waiter.cancel()
+            raise
+        if not done:
+            job.cancel()
+            waiter.cancel()
+            logger.warning("base URL lookup refused provider=%s reason=lookup_timeout", self.spec.name)
+            raise ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message="base URL rejected: unresolvable")
+        return waiter.result()
 
     def _model_string(self) -> str:
         return f"{self.spec.litellm_prefix}{self.model_name}"
@@ -334,7 +402,7 @@ class LiteLLMBase(Base):
         return kwargs
 
     async def _attempt(self, session: _Session, state: dict[str, Any], messages: list[dict[str, Any]], gen_conf: Mapping[str, Any] | None, *, stream: bool) -> Any:
-        state["validated"] = await asyncio.get_running_loop().run_in_executor(_GUARD_EXECUTOR, self._check_target, state.get("validated"))
+        state["validated"] = await self._checked_target(state.get("validated"))
         session.capture.reset()
         failure: ModelException | None = None
         try:
