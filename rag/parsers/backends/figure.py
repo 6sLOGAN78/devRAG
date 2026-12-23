@@ -11,7 +11,7 @@ from rag.parsers.types import PageBox, ParsedBlock
 
 # A tag starts right after "<" (no space), as HTML requires; "revenue < budget and cost > plan" is plain text, not markup (audit R2
 # WR-06). Captions are stored literally; renderers escape chunk text.
-_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
+_TAG = re.compile(r"</?[A-Za-z][^>]*>")
 
 
 def _plain_caption(describe: Callable[[bytes, str], str], content: bytes, context: str) -> str:

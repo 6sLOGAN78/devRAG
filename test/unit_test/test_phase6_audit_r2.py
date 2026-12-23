@@ -480,7 +480,8 @@ def replace_page(asset):
     return replace(asset, page=None)
 
 
-@pytest.mark.parametrize("caption", ["<p>Harbor light 52</p>", "Harbor <b>light</b>", "<script>alert(1)</script>", "<img src=x onerror=y>", "<br/>"])
+@pytest.mark.parametrize("caption", ["<p>Harbor light 52</p>", "Harbor <b>light</b>", "<script>alert(1)</script>", "<img src=x onerror=y>", "<br/>",
+                                     "<svg/onload=alert(1)>", '<img src="<" onerror=alert(1)>'])
 def test_figure_caption_with_real_markup_is_still_refused(caption):
     from rag.parsers.assets import ParsedAsset
     from rag.parsers.backends.figure import caption_figures
