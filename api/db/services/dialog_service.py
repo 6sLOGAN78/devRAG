@@ -233,14 +233,13 @@ def create_assistant(principal: Principal, scope: ActingScope, body: Mapping[str
     requested: list[str] = patch.get("kb_ids", [])
     values = _new_values(patch, models)
     chat_id = uuid.uuid4().hex
-    with _named_lock(lock_name(tenant_id), "another assistant is being saved, try again shortly"), DB.connection_context():
+    with _named_lock(lock_name(tenant_id), "another assistant is being saved, try again shortly"), DB.connection_context(), transaction():
         known = requested_datasets(requested, tenant_id, user_id)
         if values["permission"] == PERMISSION_TEAM:
             require_shareable(requested, known, tenant_id, user_id)
         if _name_taken(tenant_id, values["name"]):
             raise ServiceError(Kind.CONFLICT, reasons.DUPLICATE_NAME, "an assistant with that name already exists")
-        with transaction():
-            row = Dialog.create(id=chat_id, tenant_id=tenant_id, created_by=user_id, kb_ids=requested, status=_VALID, **values)
+        row = Dialog.create(id=chat_id, tenant_id=tenant_id, created_by=user_id, kb_ids=requested, status=_VALID, **values)
         view = _detail(record_of(row), user_id, scope.subject)
     logger.info("assistant created tenant=%s assistant=%s permission=%s datasets=%d", tenant_id, chat_id, values["permission"], len(requested))
     return view
@@ -324,7 +323,8 @@ def _changed_values(row: Dialog, patch: Mapping[str, Any], models: Mapping[str, 
 
     if "kb_ids" in patch:
         requested = patch["kb_ids"]
-        known = {**live_datasets(stored), **requested_datasets(requested, tenant_id, user_id)}
+        known = live_datasets([*stored, *requested], lock=True)  # every row in one ordered lock, so two saves cannot deadlock
+        requested_datasets(requested, tenant_id, user_id)
         final = next_kb_ids(stored, requested, tenant_id, user_id, known)
         if after == PERMISSION_TEAM and row.permission == PERMISSION_TEAM:
             require_shareable([i for i in requested if i not in stored], known, tenant_id, user_id)  # only what this save adds

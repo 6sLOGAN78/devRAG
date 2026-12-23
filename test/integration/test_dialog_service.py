@@ -779,6 +779,54 @@ def test_d25_embedding_models_of_the_requested_datasets_must_agree(world):
     assert (err.kind, err.reason) == (Kind.INVALID, "embedding_mismatch")
 
 
+def test_d25_a_save_that_would_mix_models_with_a_kept_hidden_dataset_is_refused(world):
+    theirs, same, other = dataset(world.tenant, world.a, "team", EMBED_A), dataset(world.tenant, world.owner, "team", EMBED_A), dataset(world.tenant, world.owner, "team", EMBED_B)
+    chat_id = create(world, world.a, permission="team", kb_ids=[theirs])["id"]
+    set_permission(theirs, "me")  # the admin can no longer open it, so a save keeps it
+    err = refused(lambda: update(world, world.admin, chat_id, kb_ids=[other]))
+    assert (err.kind, err.reason, err.data) == (Kind.CONFLICT, "embedding_mismatch", {"hidden": True})
+    assert theirs not in err.message, "the hidden dataset is not named"
+    assert stored(chat_id)["kb_ids"] == [theirs]
+    update(world, world.admin, chat_id, kb_ids=[same])
+    assert stored(chat_id)["kb_ids"] == [theirs, same]
+
+
+def test_d25_a_save_waits_for_a_model_change_in_progress_and_then_sees_it(world):
+    one, two = dataset(world.tenant, world.a, "team", EMBED_A), dataset(world.tenant, world.a, "team", EMBED_A)
+    chat_id = create(world, world.a, kb_ids=[one])["id"]
+
+    def lock_waits() -> int:
+        conn = root_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'")
+                return int(cur.fetchone()[0])
+        finally:
+            conn.close()
+
+    with ThreadPoolExecutor(1) as pool:
+        with DB.connection_context(), DB.atomic():
+            Knowledgebase.select(Knowledgebase.id).where(Knowledgebase.id == two).for_update().first()
+            Knowledgebase.update(embd_id=EMBED_B).where(Knowledgebase.id == two).execute()
+            saving = pool.submit(refused, lambda: update(world, world.a, chat_id, kb_ids=[one, two]))
+            wait_until(lambda: saving.done() or lock_waits() > 0, timeout=15)
+            assert not saving.done(), "the save must wait for the row"
+        assert saving.result(timeout=20).reason == "embedding_mismatch"
+    assert stored(chat_id)["kb_ids"] == [one]
+
+
+def test_d25_an_already_mixed_assistant_can_be_edited_and_repaired_but_not_extended(world):
+    theirs, visible, extra = dataset(world.tenant, world.a, "team", EMBED_A), dataset(world.tenant, world.owner, "team", EMBED_B), dataset(world.tenant, world.owner, "team", EMBED_B)
+    chat_id = create(world, world.a, permission="team", kb_ids=[theirs])["id"]
+    with DB.connection_context():
+        Dialog.update(kb_ids=[theirs, visible]).where(Dialog.id == chat_id).execute()  # stored before the rule existed
+    set_permission(theirs, "me")
+    assert update(world, world.admin, chat_id, top_n=5, kb_ids=[visible])["top_n"] == 5, "a save that adds nothing is not blocked"
+    assert refused(lambda: update(world, world.admin, chat_id, kb_ids=[visible, extra])).reason == "embedding_mismatch"
+    update(world, world.admin, chat_id, kb_ids=[])
+    assert stored(chat_id)["kb_ids"] == [theirs]
+
+
 def test_d10_widening_to_team_is_refused_with_the_offenders_the_caller_can_open(world):
     private, team = dataset(world.tenant, world.a, "me"), dataset(world.tenant, world.a, "team")
     chat_id = create(world, world.a, kb_ids=[team, private])["id"]

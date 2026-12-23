@@ -323,6 +323,16 @@ describe("Dataset settings dialog: saving (KB-06)", () => {
     expect(embeddingField()).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("puts embedding_mismatch under Embedding model (an assistant pairs this dataset with others)", async () => {
+    forced["PUT /api/v1/datasets/ds-1"] = { status: 409, message: "mixed", reason: "embedding_mismatch" };
+    renderDialog();
+    await readyWithSelect();
+    await userEvent.selectOptions(embeddingField(), EMBED_B);
+    await userEvent.click(submit());
+    expect(await screen.findByText(/An assistant uses this dataset together with datasets on another embedding model/)).toBeInTheDocument();
+    expect(embeddingField()).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("puts embedding_locked under Embedding model (documents arrived while the dialog was open)", async () => {
     forced["PUT /api/v1/datasets/ds-1"] = { status: 409, message: "locked", reason: "embedding_locked" };
     const { client } = renderDialog();

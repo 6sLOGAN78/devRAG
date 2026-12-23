@@ -88,6 +88,8 @@
     "error": {
       "duplicate": "An assistant named \"{{name}}\" already exists in this workspace. Choose another name.",
       "notShared": "This assistant can't be shared while it uses datasets that aren't shared with the team.",
+      "mixed": "Those datasets use different embedding models. Choose datasets that use the same one.",
+      "mixedHidden": "This assistant also uses a dataset you can't open, and it has a different embedding model. Choose datasets that match it, or ask the assistant's creator.",
       "narrowing_one": "This assistant can't be made private while {{count}} teammate has chats with it. Ask them to delete those chats, then try again.",
       "narrowing_other": "This assistant can't be made private while {{count}} teammates have chats with it. Ask them to delete those chats, then try again.",
       "dataset": "A dataset you chose is no longer available. Choose again.",

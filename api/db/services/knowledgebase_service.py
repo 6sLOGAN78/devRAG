@@ -43,6 +43,7 @@ from api.db.models import Connector2Kb, DatasetAlteration, DatasetJob, Document,
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
 from api.db.services import file_service, tenant_model_service
 from api.db.services.auth_service import Principal
+from api.db.services.dialog_datasets import assistants_with_other_models
 from api.db.services.parser_config import MAX_PARSER_CONFIG, require_buildable, validate_parser_config  # noqa: F401  (MAX_PARSER_CONFIG is re-exported)
 from api.db.services.service_errors import Kind, ServiceError
 from api.db.services.tenant_scope import PERMISSION_ME, PERMISSION_TEAM, ActingScope, can_manage_dataset, dataset_visible, scope_for_tenant
@@ -480,6 +481,14 @@ def _validated_changes(dataset: DatasetRecord, changes: Mapping[str, Any]) -> _F
     )
 
 
+def _require_same_model_in_assistants(tenant_id: str, dataset_id: str, embd_id: str) -> None:
+    count = assistants_with_other_models(tenant_id, dataset_id, embd_id)
+    if count:
+        raise ServiceError(
+            Kind.CONFLICT, reasons.EMBEDDING_MISMATCH, "an assistant uses this dataset together with datasets on another embedding model", data={"count": count}
+        )
+
+
 def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, changes: Mapping[str, Any], *, doc_store: DocStoreConnection | None = None) -> DatasetRecord:
     """Apply ``changes`` to the dataset and return it. See the module note for the rules; nothing is written unless every check passes."""
     dataset, tenant_id = visible.dataset, visible.scope.tenant_id
@@ -524,6 +533,7 @@ def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, ch
             if swap and model is not None and store is not None:
                 if int(current.doc_num or 0) > 0 or int(current.chunk_num or 0) > 0:
                     raise ServiceError(Kind.CONFLICT, reasons.EMBEDDING_LOCKED, "the embedding model cannot change once the dataset has documents")
+                _require_same_model_in_assistants(tenant_id, dataset.id, model.composite)  # before the index is touched
                 _provision_index(store, tenant_id, dataset.id, int(model.dimension or 0), values.get("parser_id", current.parser_id))
                 values["embd_id"] = model.composite
                 values["tenant_embd_id"] = model.id
@@ -540,6 +550,9 @@ def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, ch
                 values["pagerank"] = pagerank
             now = current_timestamp_ms()
             with transaction():
+                if "embd_id" in values:  # again under the row lock an assistant save also takes, so neither can miss the other
+                    Knowledgebase.select(Knowledgebase.id).where(Knowledgebase.id == dataset.id).for_update().first()
+                    _require_same_model_in_assistants(tenant_id, dataset.id, values["embd_id"])
                 Knowledgebase.update(update_time=now, update_date=timestamp_to_date(now), **values).where(Knowledgebase.id == dataset.id).execute()
             record = _record(Knowledgebase.get_by_id(dataset.id))
     logger.info("dataset updated tenant=%s dataset=%s fields=%s", tenant_id, dataset.id, ",".join(sorted(changes)))

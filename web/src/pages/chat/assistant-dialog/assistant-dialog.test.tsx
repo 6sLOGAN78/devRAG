@@ -193,6 +193,12 @@ describe("AssistantDialog create and settings", () => {
     open(); await ready(); name("New"); submit(); await waitUntil(() => screen.queryByTestId("assistant-error"));
     expect(screen.getAllByTestId("assistant-dataset-option").find((r) => r.dataset.datasetId === DATASET_ID)).toHaveAttribute("data-invalid", "true");
   });
+  it.each([
+    [400, null, "Those datasets use different embedding models."], [409, { hidden: true }, "This assistant also uses a dataset you can't open"],
+  ])("explains a %i embedding mismatch under Datasets", async (status, data, sentence) => {
+    server.forced["POST /api/v1/chats"] = { status, reason: "embedding_mismatch", message: "mixed", ...(data ? { data } : {}) }; open(); await ready(); name("New"); submit();
+    await waitUntil(() => screen.queryByText(new RegExp(sentence))); expect(screen.queryByTestId("assistant-error")).toBeNull();
+  });
   it("refetches datasets after a dataset-not-found refusal", async () => {
     server.forced["POST /api/v1/chats"] = { status: 404, reason: "dataset_not_found", message: "gone" }; open(); await ready(); const before = server.callsTo("GET", "/api/v1/datasets").length;
     name("New"); submit(); await waitUntil(() => screen.queryByText("A dataset you chose is no longer available. Choose again."));

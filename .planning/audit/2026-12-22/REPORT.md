@@ -14,11 +14,12 @@ The five review files in this folder hold the evidence. This file records what w
 
 R3 CR-03 also said RAPTOR rows could be edited through the chunk route. That did not reproduce (the route already returned 404); a guard test was added.
 
+R1 M-04 (assistants bound to datasets on different embedding models) was fixed after the audit run, on the user's request: decision R-269. Related suites were rerun; the full integration and browser suite was not.
+
 Found while testing the merged result, and fixed: figure captions accepted `<svg/onload=...>` (12118ce), and a dropped citation marker left a trailing space (47cc445).
 
 ## Not fixed: needs a product decision
 
-- **R1 M-04:** an assistant can be bound to datasets with different embedding models, and then every turn fails.
 - **R3 WR-04:** once an operator configures TCADP or SoMark, every workspace can use it at the operator's cost, with no page or spend limit.
 - **R3 WR-05:** a workspace default vision model makes every uploaded picture a paid caption call unless the user opts out.
 

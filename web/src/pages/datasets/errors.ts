@@ -55,6 +55,7 @@ export function datasetErrorTarget(error: unknown, action: DatasetAction = "crea
   if (reason === "dimension_unsupported") return { target: "embedding", key: "datasets.error.dimension" };
   if (reason === "no_default_embedding") return { target: "blocked", key: "datasets.blocked.body" };
   if (reason === "embedding_locked") return { target: "embedding", key: "datasets.error.locked" };
+  if (reason === "embedding_mismatch") return { target: "embedding", key: "datasets.error.mixedAssistant" };
   if (reason === "index_unavailable") return { target: "alert", key: INDEX_DOWN[action] };
   if (error.status === 403) return { target: "alert", key: "workspace.forbidden" };
   if (action === "settings" && error.status === 404) return { target: "alert", key: "datasets.settings.gone" };

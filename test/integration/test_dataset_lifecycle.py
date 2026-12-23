@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
 from elasticsearch import Elasticsearch
 
+from api.db.database import DB
+from api.db.models import Dialog
 from api.db.services import document_service as docs
 from api.db.services import knowledgebase_service as kb
 from api.db.services import tenant_model_service as models
@@ -376,6 +379,42 @@ def test_the_same_embedding_model_is_not_a_change_even_with_documents(settings, 
     owner, dataset = space
     upload(settings, owner, dataset, [item("d.pdf", pdf_bytes("same"))], storage=storage)
     assert update(settings, owner, dataset, {"embd_id": EMBED_A, "description": "kept"}).embd_id == EMBED_A
+
+
+def bind(owner, *dataset_ids: str) -> str:
+    """An assistant of this workspace bound to ``dataset_ids``."""
+    chat_id = uuid.uuid4().hex
+    with DB.connection_context():
+        Dialog.create(id=chat_id, tenant_id=owner.tenant_id, created_by=owner.user_id, name=f"bound {chat_id[:8]}", llm_id="chat@x", kb_ids=list(dataset_ids), status="1")
+    return chat_id
+
+
+def test_the_embedding_model_cannot_change_while_an_assistant_pairs_the_dataset_with_another_model(settings, space, raw_es):
+    owner, dataset = space
+    other = make(settings, owner)
+    chat_id = bind(owner, dataset.id, other.id)
+    err = refused(lambda: update(settings, owner, dataset, {"embd_id": EMBED_B, "description": "must not land"}))
+    assert (err.kind, err.reason, err.data) == (Kind.CONFLICT, "embedding_mismatch", {"count": 1})
+    assert kb_row(dataset.id)[2] == EMBED_A
+    assert kbsvc.field_mapping(raw_es, index_name(owner.tenant_id), "q_16_vec") is None, "a refused change provisions nothing"
+    with DB.connection_context():
+        Dialog.update(kb_ids=[dataset.id]).where(Dialog.id == chat_id).execute()
+    assert update(settings, owner, dataset, {"embd_id": EMBED_B}).embd_id == EMBED_B, "an assistant with only this dataset does not block"
+
+
+def test_a_binding_saved_while_the_model_change_provisions_is_still_seen(settings, space, monkeypatch):
+    owner, dataset = space
+    other = make(settings, owner)
+    real = kb._provision_index
+
+    def provision_then_bind(*args, **kwargs):
+        real(*args, **kwargs)
+        with ThreadPoolExecutor(1) as pool:  # another request, on its own connection
+            pool.submit(bind, owner, dataset.id, other.id).result(timeout=20)
+
+    monkeypatch.setattr(kb, "_provision_index", provision_then_bind)
+    err = refused(lambda: update(settings, owner, dataset, {"embd_id": EMBED_B}))
+    assert err.reason == "embedding_mismatch" and kb_row(dataset.id)[2] == EMBED_A
 
 
 def test_the_embedding_model_is_locked_once_a_document_or_a_chunk_exists(settings, space, storage, raw_es):

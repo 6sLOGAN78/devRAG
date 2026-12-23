@@ -731,7 +731,8 @@
       "indexDown": "The search index isn't available right now, so the dataset wasn't created. Try again in a moment.",
       "createFallback": "The dataset wasn't created. Try again.",
       "loadList": "Couldn't load datasets",
-      "locked": "This dataset has documents now, so its embedding model can't be changed."
+      "locked": "This dataset has documents now, so its embedding model can't be changed.",
+      "mixedAssistant": "An assistant uses this dataset together with datasets on another embedding model. Remove this dataset from that assistant first."
     },
     "empty": {
       "heading": "No datasets yet",

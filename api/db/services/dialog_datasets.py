@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from api.db.models import Knowledgebase
+from api.db.models import Dialog, Knowledgebase
 from api.db.services.dialog_rules import MAX_STORED_KB_IDS
 from api.db.services.service_errors import Kind, ServiceError
 from api.db.services.tenant_scope import PERMISSION_TEAM, dataset_visible
@@ -30,14 +30,19 @@ def dataset_not_found() -> ServiceError:
     return ServiceError(Kind.NOT_FOUND, reasons.DATASET_NOT_FOUND, "not found")
 
 
-def live_datasets(ids: Iterable[str]) -> dict[str, Dataset]:
-    """The live datasets among ``ids`` (a deleted or wasted dataset is simply absent). Needs an open connection scope."""
+def live_datasets(ids: Iterable[str], *, lock: bool = False) -> dict[str, Dataset]:
+    """The live datasets among ``ids`` (a deleted or wasted dataset is simply absent). Needs an open connection scope.
+
+    ``lock`` holds the rows until the caller's transaction ends, so that no embedding model changes between the check and the save
+    (``assistants_with_other_models`` is the other half)."""
     wanted = list(dict.fromkeys(ids))
     if not wanted:
         return {}
     rows = Knowledgebase.select(Knowledgebase.id, Knowledgebase.tenant_id, Knowledgebase.created_by, Knowledgebase.permission, Knowledgebase.embd_id).where(
         Knowledgebase.id.in_(wanted) & (Knowledgebase.status == _VALID)
     )
+    if lock:
+        rows = rows.order_by(Knowledgebase.id).for_update()  # one order for every caller
     return {r.id: Dataset(r.id, r.tenant_id, r.created_by, r.permission, r.embd_id) for r in rows}
 
 
@@ -51,8 +56,10 @@ def usable_ids(tenant_id: str, user_id: str, ids: Sequence[str], known: Mapping[
 
 
 def requested_datasets(requested: Sequence[str], tenant_id: str, user_id: str) -> dict[str, Dataset]:
-    """Each requested dataset exists, is in the workspace and is openable by the saver (else ``dataset_not_found``); one embedding model. Needs a scope."""
-    known = live_datasets(requested)
+    """Each requested dataset exists, is in the workspace and is openable by the saver (else ``dataset_not_found``); one embedding model.
+
+    Locks the rows, so it needs an open transaction."""
+    known = live_datasets(requested, lock=True)
     if any(i not in known or not openable(known[i], tenant_id, user_id) for i in requested):
         raise dataset_not_found()
     if len({known[i].embd_id for i in requested}) > 1:
@@ -76,4 +83,23 @@ def next_kb_ids(stored: Sequence[str], requested: Sequence[str], tenant_id: str,
     merged = kept + [i for i in requested if i not in kept]
     if len(merged) > MAX_STORED_KB_IDS:
         raise ServiceError(Kind.INVALID, reasons.FIELDS_INVALID, "too many datasets are bound to this assistant")
+    adds = any(i not in stored for i in requested)  # an already mixed assistant can still be edited and narrowed
+    if adds and len({known[i].embd_id for i in merged}) > 1:  # ``requested`` agrees with itself, so a kept dataset differs
+        raise ServiceError(
+            Kind.CONFLICT, reasons.EMBEDDING_MISMATCH, "this assistant also uses a dataset you cannot open, with a different embedding model", data={"hidden": True}
+        )
     return merged
+
+
+def assistants_with_other_models(tenant_id: str, dataset_id: str, embd_id: str) -> int:
+    """How many assistants pair ``dataset_id`` with a live dataset whose embedding model is not ``embd_id``. Needs an open connection scope.
+
+    One question is embedded once per turn, so such an assistant could answer nothing. For a race-free answer, call it in the transaction
+    that already holds the dataset's row lock."""
+    bound = [
+        [i for i in row.kb_ids if i != dataset_id]
+        for row in Dialog.select(Dialog.kb_ids).where((Dialog.tenant_id == tenant_id) & (Dialog.status == _VALID))
+        if isinstance(row.kb_ids, list) and dataset_id in row.kb_ids
+    ]
+    known = live_datasets(i for ids in bound for i in ids)
+    return sum(any(i in known and known[i].embd_id != embd_id for i in ids) for ids in bound)
