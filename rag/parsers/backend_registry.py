@@ -41,6 +41,8 @@ def _raw(response: httpx.Response):
     """Body bytes as they arrive from the network; a compressed body (which could expand past the caps) is refused."""
     if response.headers.get("content-encoding", "identity").strip().lower() not in {"", "identity"}:
         raise BackendUnavailable()
+    if response.is_stream_consumed:  # an in-memory response httpx already read (never a network stream); identity, so content == raw
+        return iter((response.content,))
     return response.iter_raw()
 
 
