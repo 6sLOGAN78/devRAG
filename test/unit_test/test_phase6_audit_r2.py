@@ -418,3 +418,27 @@ def test_paddleocr_task_uploads_only_its_twelve_pages_and_keeps_document_page_nu
     assert [b.boxes[0].page for b in blocks] == list(range(13, 25))
     assert [b.text for b in blocks] == [f"page text {i}" for i in range(12)]
     assert all(set(b.page_sizes) == {b.boxes[0].page} and b.page_sizes[b.boxes[0].page] == (599.0 + b.boxes[0].page, 400.0) for b in blocks)
+
+
+# ---------------------------------------------------------------- WR-01: General chunker keeps image-only blocks
+
+
+def test_general_chunker_keeps_an_image_only_block_between_text_blocks():
+    from rag.chunking.naive import NaiveConfig, chunk
+    from rag.parsers.types import PageBox, ParsedBlock
+
+    figure = PageBox(1, 20, 100, 180, 200)
+    blocks = [ParsedBlock("Harbor wall is 52 metres."), ParsedBlock("", boxes=(figure,), page_sizes={1: (200.0, 300.0)}, image_ids=("img123",)),
+              ParsedBlock("Owner 73 keeps the light.")]
+    made = list(chunk(blocks, NaiveConfig(chunk_token_num=512)))
+    assert len(made) == 1 and made[0].image_ids == ("img123",) and figure in made[0].positions
+
+
+def test_general_chunker_attaches_a_trailing_image_only_block_to_the_last_chunk():
+    from rag.chunking.naive import NaiveConfig, chunk
+    from rag.parsers.types import ParsedBlock
+
+    blocks = [ParsedBlock("alpha beta gamma delta.\n" * 20), ParsedBlock("", image_ids=("img-last",))]
+    made = list(chunk(blocks, NaiveConfig(chunk_token_num=16, delimiter="\n")))
+    assert len(made) > 1 and made[-1].image_ids == ("img-last",)
+    assert all(c.image_ids == () for c in made[:-1]) and [c.index for c in made] == list(range(len(made)))
