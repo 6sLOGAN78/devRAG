@@ -132,7 +132,7 @@ def _merge_ranges(ws, budget: int) -> tuple[list[tuple[int, int, int, int]], int
     return merges, area
 
 
-def _extract_tables(source, max_cells):
+def _extract_tables(source, max_cells, max_text_bytes):
     from collections import defaultdict
 
     from rag.parsers.tables import MAX_TABLE_TEXT, Table, TableCell
@@ -141,7 +141,7 @@ def _extract_tables(source, max_cells):
     # areas share one budget.
     wb = openpyxl.load_workbook(str(source.path), read_only=True, data_only=True)
     blocks = []
-    seen = total = 0
+    seen = total = emitted = 0
     try:
         for ws in wb.worksheets:
             merges, area = _merge_ranges(ws, max_cells - seen)
@@ -187,33 +187,49 @@ def _extract_tables(source, max_cells):
             if data_size < 1:
                 raise FileTooLarge()
 
-            def row_cost(r: int) -> int:
-                """Upper bound of the text row ``r`` adds to a window: a merge's text is counted on every row it covers."""
-                cost = 0
+            def row_cost(r: int) -> tuple[int, int]:
+                """Upper bound of (characters, UTF-8 bytes) row ``r`` adds to a window's text; a merge counts on every row it covers.
+                Bytes include the plain-text separators (" | " between cells, one newline)."""
+                chars, size = 0, 3 * columns + 1
                 for c in range(1, columns + 1):
                     merge = merge_at(r, c)
                     if merge is not None and c != merge[0]:
                         continue
                     cell = value(merge[1], merge[0], merge) if merge else value(r, c)
-                    size = 0 if cell is None else len(str(cell))
-                    if size > 4096:
+                    text = "" if cell is None else str(cell)
+                    if len(text) > 4096:
                         raise FileTooLarge()  # one cell over the table cell limit is too large, not damage (audit R2 WR-04)
-                    cost += size
-                return cost
+                    chars, size = chars + len(text), size + len(text.encode())
+                return chars, size
 
             # Windows hold at most data_size rows and, with the repeated header, at most MAX_TABLE_TEXT characters, so a sheet of
-            # ordinary notes becomes several tables instead of being refused (audit R2 WR-04).
-            header_cost = sum(row_cost(r) for r in range(1, depth + 1))
+            # ordinary notes becomes several tables instead of being refused (audit R2 WR-04). Every window repeats the header, so:
+            # - the header may take at most a quarter of MAX_TABLE_TEXT (16 KiB). That leaves at least 48 KiB of rows per window,
+            #   so windows stay many rows long and the header is never most of the output; 128 columns of 128-character headers
+            #   still fit;
+            # - the total output of all sheets, repeated headers included, is checked in UTF-8 bytes against max_text_bytes before
+            #   any block is built.
+            header_chars = header_bytes = 0
+            for r in range(1, depth + 1):
+                chars, size = row_cost(r)
+                header_chars, header_bytes = header_chars + chars, header_bytes + size
+            if header_chars > MAX_TABLE_TEXT // 4:
+                raise FileTooLarge()
+            costs = {r: row_cost(r) for r in range(depth + 1, rows + 1)}
             windows = []
             start = depth + 1
             while start <= rows:
-                stop, used = start, header_cost + row_cost(start)
+                stop, used = start, header_chars + costs[start][0]
                 if used > MAX_TABLE_TEXT:
                     raise FileTooLarge()
-                while stop < rows and stop - start + 1 < data_size and used + (cost := row_cost(stop + 1)) <= MAX_TABLE_TEXT:
-                    stop, used = stop + 1, used + cost
+                while stop < rows and stop - start + 1 < data_size and used + costs[stop + 1][0] <= MAX_TABLE_TEXT:
+                    stop, used = stop + 1, used + costs[stop + 1][0]
                 windows.append((start, stop))
+                emitted += header_bytes + sum(costs[r][1] for r in range(start, stop + 1))
+                if emitted > max_text_bytes:
+                    raise FileTooLarge()
                 start = stop + 1
+            del costs
             for start, stop in windows:
                 physical = list(range(1, depth + 1)) + list(range(start, stop + 1))
                 selected = {r: i for i, r in enumerate(physical)}
@@ -250,7 +266,7 @@ def parse(
     check_ooxml_limits(source.path)
     try:
         blocks = (
-            _extract_tables(source, limits.xlsx_max_cells)
+            _extract_tables(source, limits.xlsx_max_cells, limits.max_text_bytes)
             if structured_tables
             else (_extract_records(source, limits.xlsx_max_cells) if structured_records else _extract(source, report, limits.xlsx_max_cells))
         )

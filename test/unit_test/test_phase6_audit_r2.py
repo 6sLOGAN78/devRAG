@@ -633,3 +633,54 @@ def test_operator_backend_trickling_response_stops_at_the_total_deadline(monkeyp
     with pytest.raises(backend_registry.BackendUnavailable):
         call(endpoint, "/v1/convert/file", b"%PDF-1.4\n", fields, transport=transport)
     assert 0 < len(sent) < 1000, "the trickle was read past the total deadline"
+
+
+def _no_tables_built(monkeypatch):
+    from rag.parsers import tables
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a table block was built before the output bound was checked")
+
+    monkeypatch.setattr(tables, "Table", refuse)
+
+
+def test_table_method_refuses_a_header_that_would_shrink_windows_before_building_blocks(tmp_path, monkeypatch):
+    import openpyxl
+
+    path = tmp_path / "huge-header.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append([f"H{c}" + "h" * 4093 for c in range(16)])  # about 65,500 characters of header
+    for r in range(3000):
+        ws.append(["x"] + [None] * 15)
+    wb.save(path)
+    _no_tables_built(monkeypatch)
+    with pytest.raises(FileTooLarge):
+        _tables(path)
+
+
+def test_table_method_bounds_total_output_including_repeated_headers_in_utf8_bytes(tmp_path, monkeypatch):
+    from rag.parsers import xlsx
+    from rag.parsers.types import ParseLimits
+
+    path = tmp_path / "repeated-header.xlsx"
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["é" * 2000 for _ in range(4)])  # 8,000 characters, 16,000 UTF-8 bytes, under the header share
+    for r in range(2000):
+        ws.append([str(r), "a", "b", "c"])
+    wb.save(path)
+    # 2,000 rows in 255-row windows repeat the header 8 times: about 128 KB of output from a 16 KB header.
+    _no_tables_built(monkeypatch)
+    with pytest.raises(FileTooLarge):
+        list(xlsx.parse(SourceFile(path, "xlsx", path.stat().st_size), ParseReport(), structured_tables=True, limits=ParseLimits(max_text_bytes=100_000)))
+
+
+def test_table_method_ordinary_sheet_has_every_row_exactly_once(tmp_path):
+    path = tmp_path / "notes.xlsx"
+    _notes_sheet(path, 300, 8, 45)
+    blocks = _tables(path)
+    rows = [c.text for b in blocks for c in b.table.cells if not c.header and c.column == 0]
+    assert len(rows) == 300 and len(set(rows)) == 300
