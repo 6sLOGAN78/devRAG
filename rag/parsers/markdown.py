@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterator
 
 from rag.parsers.errors import FileTooLarge, NoReadableText
-from rag.parsers.txt import _read, _decode
+from rag.parsers.txt import _decode, _read
 from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
 
 MAX_LINE_CHARS = 262144
@@ -30,7 +30,10 @@ def parse(source: SourceFile, report: ParseReport, *, page_range=None, limits: P
     text = _decode(_read(source, limits.max_text_bytes)).replace("\r\n", "\n").replace("\r", "\n")
     if not text.strip():
         raise NoReadableText()
-    lines = text.splitlines(keepends=True)
+    # Only "\n" ends a line, as in editors and the source viewer; str.splitlines also breaks on \f, \v, \x1c-\x1e, \x85, \u2028 and
+    # \u2029, which shifted every later line_range (audit R2 WR-05).
+    lines = text.split("\n")
+    lines = [line + "\n" for line in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
     if len(lines) > MAX_LINES or any(len(line) > MAX_LINE_CHARS for line in lines):
         raise FileTooLarge()
     blocks = []

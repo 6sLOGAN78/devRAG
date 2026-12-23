@@ -442,3 +442,17 @@ def test_general_chunker_attaches_a_trailing_image_only_block_to_the_last_chunk(
     made = list(chunk(blocks, NaiveConfig(chunk_token_num=16, delimiter="\n")))
     assert len(made) > 1 and made[-1].image_ids == ("img-last",)
     assert all(c.image_ids == () for c in made[:-1]) and [c.index for c in made] == list(range(len(made)))
+
+
+# ---------------------------------------------------------------- WR-05: Markdown line numbers count only "\n"
+
+
+@pytest.mark.parametrize("separator", ["\f", "\v", "\x1c", "\x85", "\u2028", "\u2029"])
+def test_markdown_line_ranges_do_not_drift_on_other_line_separators(tmp_path, separator):
+    from rag.parsers import markdown
+
+    path = tmp_path / "notes.md"
+    path.write_text(f"Intro line{separator}still line one\n\n# Heading\n\nTarget fact\n", encoding="utf-8")
+    blocks = list(markdown.parse(SourceFile(path, "md", path.stat().st_size), ParseReport()))
+    by_text = {b.text.strip(): b.line_range for b in blocks}
+    assert by_text["# Heading"] == (3, 3) and by_text["Target fact"] == (5, 5) and len(blocks) == 3
