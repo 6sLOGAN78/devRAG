@@ -27,6 +27,7 @@ from common.ingest_codes import RUN_CANCELLED
 from common.settings import Settings
 from rag.chunking.factory import get_chunker, get_chunker_config
 from rag.chunking.types import Chunk
+from rag.parsers.image import caption_model
 from rag.parsers.pdf import thumbnail_data_url
 from rag.parsers.router import parser_for_suffix
 from rag.parsers.types import CLOUD_PDF_BACKENDS, ParseLimits, ParseReport, SourceFile
@@ -124,6 +125,9 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
         from rag.parsers.errors import UnsupportedType
 
         raise UnsupportedType()
+    # Checked when parsing starts too; the operator may have withdrawn the workspace while the task waited in the queue (R-271).
+    if spec.name == "pdf" and not deps.settings.deepdoc.pdf_backend_allowed(ctx.parser_config.get("layout_recognize"), ctx.tenant_id):
+        raise TaskFailure("parse", "pdf_backend_not_allowed")
     limits = ParseLimits(xlsx_max_cells=deps.settings.ingest.xlsx_max_cells)
     source = SourceFile(path, ctx.doc_suffix.lower().lstrip("."), path.stat().st_size)
     page_range = (ctx.from_page, ctx.to_page) if spec.name == "pdf" else None
@@ -164,11 +168,7 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
                 return deps.embedder.describe_image(image, ctx.parser_config["office_image_model"], ctx, control, figure_context=context)
 
             materialized = caption_office_figures(materialized, describe_office, control.check)
-        if spec.name == "image" and not ctx.parser_config.get("picture_ocr_only",False):
-            from api.db.services.tenant_model_service import get_defaults
-            model_id = ctx.parser_config.get("image_model") or get_defaults(ctx.tenant_id).vision
-            if not model_id:
-                raise TaskFailure("parse","model_unavailable")
+        if spec.name == "image" and (model_id := caption_model(ctx.parser_config)):
             for i,block in enumerate(materialized):
                 control.check()
                 caption = deps.embedder.describe_image(block.assets[0].content,model_id,ctx,control)

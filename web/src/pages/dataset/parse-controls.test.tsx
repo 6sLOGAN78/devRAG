@@ -126,6 +126,7 @@ describe("Refused parse requests", () => {
     ["parse_unavailable", { status: 400, reason: "parse_unavailable" }, "Parsing isn't available yet for this file type."],
     ["chunker_unavailable", { status: 400, reason: "chunker_unavailable" }, "This document is set to a chunking method that isn't available yet. Choose General, then parse."],
     ["model_unavailable", { status: 409, reason: "model_unavailable" }, "This dataset's embedding model is no longer available in the workspace. Add it again in model settings, then parse."],
+    ["pdf_backend_not_allowed", { status: 409, reason: "pdf_backend_not_allowed" }, "This workspace isn't allowed to use the paid PDF parser chosen for this document. Ask an operator to allow it, or choose another parser."],
     ["queue_unavailable", { status: 503, reason: "queue_unavailable" }, "The parsing queue isn't available right now. Nothing was started. Try again in a moment."],
     ["index_unavailable", { status: 503, reason: "index_unavailable" }, "The search index isn't available right now. Nothing was changed. Try again in a moment."],
     ["404", { status: 404 }, "This document no longer exists."],

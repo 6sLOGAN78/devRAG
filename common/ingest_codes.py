@@ -21,10 +21,12 @@ STEPS: tuple[str, ...] = ("queue", "fetch", "parse", "chunk", "embed", "index")
 
 FAILURE_CODES: tuple[str, ...] = (
     "no_readable_text",
+    "picture_no_text",
     "unsupported_type",
     "chunker_unavailable",
     "file_damaged",
     "native_unavailable",
+    "pdf_backend_not_allowed",
     "cloud_parser_forbidden",
     "cloud_parser_timeout",
     "file_too_large",
@@ -50,8 +52,10 @@ FAILURE_CODES: tuple[str, ...] = (
 TERMINAL_CODES: frozenset[str] = frozenset(
     {
         "no_readable_text",
+        "picture_no_text",
         "unsupported_type",
         "chunker_unavailable",
+        "pdf_backend_not_allowed",
         "file_too_large",
         "archive_limits_exceeded",
         "too_many_chunks",
@@ -67,10 +71,12 @@ TERMINAL_CODES: frozenset[str] = frozenset(
 # Plain sentences per failure code: what the worker stores and the SPA shows (UI-SPEC "Failure reasons", D-08, D-23).
 PLAIN_MESSAGES: dict[str, str] = {
     "no_readable_text": "This PDF has no readable text.",
+    "picture_no_text": "No text was found in this picture. To describe it instead, choose a vision model in its chunking settings.",
     "unsupported_type": "Parsing isn't available yet for this file type.",
     "chunker_unavailable": "The chosen chunking method isn't available yet.",
     "file_damaged": "The file is damaged or incomplete and couldn't be opened.",
     "native_unavailable": "The native parsing service is not available. Try again shortly.",
+    "pdf_backend_not_allowed": "This workspace isn't allowed to use the chosen paid PDF parser. Ask an operator to allow it, or choose another parser.",
     "cloud_parser_forbidden": "The cloud PDF parser rejected its credentials. Ask an operator to check the configuration.",
     "cloud_parser_timeout": "The cloud PDF parser did not finish in time.",
     "file_too_large": "The file is too large to parse.",

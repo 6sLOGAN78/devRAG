@@ -130,3 +130,13 @@ def test_vision_caption_cannot_reflect_the_sealed_provider_key(monkeypatch):
     bundle._driver = driver
     bundle._scrub = lambda value: value.replace("provider-secret-value", "[hidden]")
     assert bundle.describe(b"pixels") == "image label and [hidden]"
+
+
+@pytest.mark.parametrize("config,expected", [
+    (None, ""), ({}, ""), ({"image_model": ""}, ""), ({"image_model": "v@P"}, "v@P"),
+    ({"image_model": "v@P", "picture_ocr_only": True}, ""), ({"picture_ocr_only": False}, ""),
+])
+def test_a_picture_is_captioned_only_by_an_explicitly_chosen_model(config, expected):
+    from rag.parsers.image import caption_model
+
+    assert caption_model(config) == expected

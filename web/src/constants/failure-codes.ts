@@ -8,9 +8,11 @@ const STEP_PREFIX = "datasets.details.step";
 
 const REASON_LEAF: Readonly<Record<string, string>> = {
   no_readable_text: "noText",
+  picture_no_text: "pictureNoText",
   unsupported_type: "unsupported",
   chunker_unavailable: "chunker",
   file_damaged: "damaged",
+  pdf_backend_not_allowed: "pdfBackendNotAllowed",
   native_unavailable: "nativeUnavailable",
   cloud_parser_forbidden: "cloudParserForbidden",
   cloud_parser_timeout: "cloudParserTimeout",
@@ -48,8 +50,10 @@ const STEP_LEAF: Readonly<Record<string, string>> = {
 /** Codes for which trying again gives the same result (mirrors TERMINAL_CODES of the worker, R-158, R-155). */
 const TERMINAL: ReadonlySet<string> = new Set([
   "no_readable_text",
+  "picture_no_text",
   "unsupported_type",
   "chunker_unavailable",
+  "pdf_backend_not_allowed",
   "file_too_large",
   "archive_limits_exceeded",
   "too_many_chunks",

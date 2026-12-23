@@ -1,6 +1,7 @@
 """Fictional original résumé/source spans fixed before implementation."""
 import json
 import pytest
+from common.settings import DeepDocSettings
 from rag.parsers.types import ParsedBlock, PageBox
 
 pytestmark = pytest.mark.unit
@@ -168,8 +169,8 @@ def test_resume_pdf_collects_selected_ranges_before_its_one_extraction(monkeypat
     def infer(texts,*args):
         requests.append(texts)
         return json.dumps({"sections":[{"field":"name","source":0,"start":0,"end":8}]})
-    ctx=SimpleNamespace(parser_id="resume",doc_suffix="pdf",from_page=0,to_page=30,parser_config={"pages":[[2,4],[13,30]],"resume_use_model":True,"resume_model":"configured"})
-    deps=SimpleNamespace(settings=SimpleNamespace(ingest=SimpleNamespace(xlsx_max_cells=1000),deepdoc=SimpleNamespace(url="")),storage=object(),limiters=SimpleNamespace(chunk_limiter=nullcontext(),minio_limiter=nullcontext()),embedder=SimpleNamespace(extract_resume=infer))
+    ctx=SimpleNamespace(tenant_id="a"*32,parser_id="resume",doc_suffix="pdf",from_page=0,to_page=30,parser_config={"pages":[[2,4],[13,30]],"resume_use_model":True,"resume_model":"configured"})
+    deps=SimpleNamespace(settings=SimpleNamespace(ingest=SimpleNamespace(xlsx_max_cells=1000),deepdoc=DeepDocSettings()),storage=object(),limiters=SimpleNamespace(chunk_limiter=nullcontext(),minio_limiter=nullcontext()),embedder=SimpleNamespace(extract_resume=infer))
     path=tmp_path/"original.pdf"
     path.write_bytes(b"original test source")
     chunks=pipeline._parse_and_chunk(ctx,deps,SimpleNamespace(check=lambda:None),path,ParseReport())

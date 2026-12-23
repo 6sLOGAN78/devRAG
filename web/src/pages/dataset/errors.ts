@@ -70,6 +70,7 @@ export function parseFailureOf(error: unknown): Placed {
   if (status === 400 && reason === "parse_unavailable") return { key: "datasets.parse.error.unavailable" };
   if (status === 400 && reason === "chunker_unavailable") return { key: "datasets.parse.error.chunker" };
   if (status === 409 && reason === "already_running") return { key: null, refetch: true };
+  if (status === 409 && reason === "pdf_backend_not_allowed") return { key: "datasets.parse.error.pdfBackend" };
   if (status === 409 && reason === "model_unavailable") return { key: "datasets.parse.error.model" };
   if (status === 503 && reason === "queue_unavailable") return { key: "datasets.parse.error.queue" };
   if (status === 503 && reason === "index_unavailable") return { key: "datasets.parse.error.index" };

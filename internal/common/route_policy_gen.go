@@ -119,7 +119,7 @@ var policyRows = []policyRow{
 	{"GET", "python", "api", "tenant", []string{"api", "v1", "models", "default"}, []string{"owner", "admin", "normal"}},
 	{"PATCH", "python", "jwt", "tenant", []string{"api", "v1", "models", "default"}, []string{"owner", "admin"}},
 	{"GET", "python", "api", "none", []string{"api", "v1", "openapi.json"}, []string{}},
-	{"GET", "python", "api", "none", []string{"api", "v1", "parser-backends"}, []string{"owner", "admin", "normal"}},
+	{"GET", "python", "api", "tenant", []string{"api", "v1", "parser-backends"}, []string{"owner", "admin", "normal"}},
 	{"GET", "go", "none", "none", []string{"api", "v1", "pipelines"}, []string{}},
 	{"GET", "go", "none", "none", []string{"api", "v1", "pipelines", "{id}"}, []string{}},
 	{"GET", "python", "api", "tenant", []string{"api", "v1", "providers"}, []string{"owner", "admin", "normal"}},

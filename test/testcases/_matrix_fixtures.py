@@ -37,6 +37,7 @@ TOKENS = "/api/v1/system/tokens"
 PROVIDERS = "/api/v1/providers"
 MODELS = "/api/v1/models"
 MODELS_DEFAULT = "/api/v1/models/default"
+PARSER_BACKENDS = "/api/v1/parser-backends"
 DATASETS = "/api/v1/datasets"
 UPLOAD = "/api/v1/documents/upload"
 CHATS = "/api/v1/chats"
@@ -972,6 +973,24 @@ def check_models_list(w: World) -> None:
     assert w.snapshot_models() == before
 
 
+def check_parser_backends(w: World) -> None:
+    """GET /api/v1/parser-backends: which PDF services A may use is answered to A only; the operator's workspace lists never appear."""
+    smuggle = {"tenant_id": w.a.tenant_id, "user_id": w.a.user_id, "owner_id": w.a.user_id}
+    for who, label in ((w.b, "B"), (w.pending, "the pending invitee")):
+        resp = call(w.client, "GET", PARSER_BACKENDS, who.token, {}, query=smuggle)
+        assert triple(resp) == NOT_FOUND, f"{label}: {triple(resp)}"
+        own = call(w.client, "GET", PARSER_BACKENDS, who.token, {})
+        assert own.status_code == 200 and set(own.json()["data"]) == {"available"}, own.text
+        _assert_no_a_data(own.text, w, f"the parser list of {label}")
+    for member in (w.normal, w.admin, w.victim):
+        resp = call(w.client, "GET", PARSER_BACKENDS, member.token, {}, query={"tenant_id": w.a.tenant_id})
+        assert resp.status_code == 200 and w.a.tenant_id not in resp.text, resp.text
+    a_token = str(w.a_tokens[0]["token"])
+    assert call(w.client, "GET", PARSER_BACKENDS, a_token, {}).status_code == 200
+    assert triple(call(w.client, "GET", PARSER_BACKENDS, a_token, {}, query={"tenant_id": w.b.tenant_id})) == NOT_FOUND, "a token is pinned to its own workspace"
+    assert triple(call(w.client, "GET", PARSER_BACKENDS, w.b_api_token, {}, query={"tenant_id": w.a.tenant_id})) == NOT_FOUND
+
+
 def check_models_default_get(w: World) -> None:
     """GET /api/v1/models/default: another workspace's defaults are the one not-found answer; B's own hold none of A's ids."""
     before = w.snapshot_defaults()
@@ -1322,6 +1341,7 @@ NO_ID_CHECKS: dict[str, NoIdCheck] = {
     "GET /api/v1/providers": check_providers_list,
     "PUT /api/v1/providers": check_providers_save,
     "GET /api/v1/models": check_models_list,
+    "GET /api/v1/parser-backends": check_parser_backends,
     "GET /api/v1/models/default": check_models_default_get,
     "PATCH /api/v1/models/default": check_models_default_patch,
     "GET /api/v1/system/tokens": check_tokens_list,

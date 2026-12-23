@@ -171,6 +171,9 @@ def _check_all(settings: Settings, visible: VisibleDataset, documents: Sequence[
     for doc in documents:
         if not chunker_available(doc.parser_id):
             raise ServiceError(Kind.INVALID, reasons.CHUNKER_UNAVAILABLE, "this chunking method is not available yet")
+    for doc in documents:
+        if (doc.suffix or "").lower() == "pdf" and not settings.deepdoc.pdf_backend_allowed((doc.parser_config or {}).get("layout_recognize"), visible.scope.tenant_id):
+            raise ServiceError(Kind.CONFLICT, reasons.PDF_BACKEND_NOT_ALLOWED, "this workspace may not use the chosen paid PDF parser")
     if visible.dataset.embd_id not in embedding_dimensions(visible.scope.tenant_id):
         raise ServiceError(Kind.CONFLICT, reasons.MODEL_UNAVAILABLE, "the embedding model of this dataset is no longer available")
     for doc in documents:

@@ -21,6 +21,11 @@ class NoReadableText(ParserError):
     message = "the file has no readable text"
 
 
+class PictureHasNoText(NoReadableText):
+    code = "picture_no_text"
+    message = "the picture has no readable text"
+
+
 class FileDamaged(ParserError):
     code = "file_damaged"
     message = "the file is damaged or unreadable"

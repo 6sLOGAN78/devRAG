@@ -161,23 +161,58 @@ def test_real_ocr_only_picture_uses_native_text_and_no_vision_request(world, fak
     assert not any(r.path.endswith("/chat/completions") for r in fake.requests)
 
 
-def test_picture_without_model_refuses_before_provider_or_asset_publication(world, fake, repo_root):
+def _parse_picture(world, name, data, parser_id):
     from dataclasses import replace
     from common.settings import DeepDocSettings
     from test.conftest import stack_env
-    from test.helpers.ingest import add_document, add_task, begin_run, run_task, indexed
+    from test.helpers.ingest import add_document, add_task, begin_run, run_task
     from test.helpers.uploads import sql
-    from rag.svr.failure import TaskFailure
 
-    p = repo_root / "test/fixtures/phase6/picture-original.png"
-    doc = add_document(world, p.name, p.read_bytes())
-    sql("UPDATE `document` SET `parser_id`=%s WHERE `id`=%s", ("picture", doc))
+    doc = add_document(world, name, data)
+    sql("UPDATE `document` SET `parser_id`=%s WHERE `id`=%s", (parser_id, doc))
     task = add_task(doc)
     begin_run(doc)
     settings = replace(world.settings, deepdoc=DeepDocSettings(url="http://127.0.0.1:9390", api_token=stack_env()["DEEPDOC_API_TOKEN"]))
+    return doc, lambda: run_task(world, task, deps=world.deps(settings=settings))
+
+
+def _workspace_vision_default(world):
+    ref = ModelRef("fake-vision", "default", "OpenAI-API-Compatible")
+    models.add_models(world.settings.llm, world.owner.tenant_id, "OpenAI-API-Compatible", "default", [models.NewModel("fake-vision", "vision", None, 8192)])
+    models.set_defaults(world.owner.tenant_id, vision=ref)
+    assert models.get_defaults(world.owner.tenant_id).vision
+
+
+@pytest.mark.parametrize("parser_id", ["picture", "naive"])
+def test_workspace_vision_default_never_makes_a_picture_a_paid_call(world, fake, repo_root, parser_id):
+    from test.helpers.ingest import indexed
+
+    _workspace_vision_default(world)
+    p = repo_root / "test/fixtures/phase6/ocr-planted.png"
+    doc, run = _parse_picture(world, p.name, p.read_bytes(), parser_id)
+    assert run().chunk_count == 1
+    rows = indexed(world, doc_id=[doc])
+    text = rows[0]["content_with_weight"].upper()
+    assert "LIGHTHOUSE" in text and "9100" in text
+    assert rows[0]["position_int"] and rows[0]["image_ids_kwd"]
+    assert not any(r.path.endswith("/chat/completions") for r in fake.requests)
+
+
+def test_picture_without_text_or_chosen_model_says_how_to_describe_it(world, fake):
+    import io
+    from PIL import Image
+    from rag.svr.failure import TaskFailure
+    from test.helpers.ingest import indexed
+
+    _workspace_vision_default(world)
+    blank = io.BytesIO()
+    Image.new("RGB", (320, 240), (40, 90, 160)).save(blank, "PNG")
+    doc, run = _parse_picture(world, "sky.png", blank.getvalue(), "picture")
     with pytest.raises(TaskFailure) as error:
-        run_task(world, task, deps=world.deps(settings=settings))
-    assert error.value.code == "model_unavailable"
+        run()
+    failure = error.value
+    assert failure.code == "picture_no_text" and failure.terminal
+    assert "vision model" in failure.message
     assert indexed(world, doc_id=[doc]) == []
     assert not any(r.path.endswith("/chat/completions") for r in fake.requests)
 

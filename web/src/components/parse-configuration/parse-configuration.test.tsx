@@ -133,7 +133,7 @@ describe("ParseConfiguration", () => {
   });
   it("shows a saved parser when its operator service is missing", () => {
     render(<Probe initial={{ ...VALID, layoutRecognize: "mineru" }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("MinerU is not configured");
+    expect(screen.getByRole("status")).toHaveTextContent("MinerU isn't available in this workspace");
     expect(screen.getByRole("option", { name: "MinerU" })).toBeDisabled();
   });
   it("offers configured Tencent and SoMark parsers and preserves an unavailable selection", async () => {
@@ -141,7 +141,7 @@ describe("ParseConfiguration", () => {
     const selector = screen.getByRole("combobox", { name: "PDF parser" });
     expect(selector).toHaveValue("somark");
     expect(screen.getByRole("option", { name: "SoMark" })).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("SoMark is not configured");
+    expect(screen.getByRole("status")).toHaveTextContent("SoMark isn't available in this workspace");
     await userEvent.selectOptions(selector, screen.getByRole("option", { name: "Tencent LKEAP" }));
     expect(selector).toHaveValue("tcadp");
     expect(screen.queryByRole("status")).toBeNull();

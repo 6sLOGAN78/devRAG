@@ -39,6 +39,7 @@ describe("parseFailureOf", () => {
     ["400 parse_unavailable", api(400, "parse_unavailable"), { key: "datasets.parse.error.unavailable" }],
     ["400 chunker_unavailable", api(400, "chunker_unavailable"), { key: "datasets.parse.error.chunker" }],
     ["409 model_unavailable", api(409, "model_unavailable"), { key: "datasets.parse.error.model" }],
+    ["409 pdf_backend_not_allowed", api(409, "pdf_backend_not_allowed"), { key: "datasets.parse.error.pdfBackend" }],
     ["503 queue_unavailable", api(503, "queue_unavailable"), { key: "datasets.parse.error.queue" }],
     ["503 index_unavailable", api(503, "index_unavailable"), { key: "datasets.parse.error.index" }],
     ["429", api(429), { key: "datasets.parse.error.limited" }],
@@ -136,6 +137,8 @@ describe("confirmCountsOf", () => {
 describe("failure code maps", () => {
   const codes: Record<string, string> = {
     no_readable_text: "noText",
+    picture_no_text: "pictureNoText",
+    pdf_backend_not_allowed: "pdfBackendNotAllowed",
     unsupported_type: "unsupported",
     chunker_unavailable: "chunker",
     file_damaged: "damaged",

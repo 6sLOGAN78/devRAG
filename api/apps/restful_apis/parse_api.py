@@ -15,10 +15,11 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-from quart import Blueprint, Response, current_app, g
+from quart import Blueprint, Response, current_app, g, request
 from quart_schema import document_response, validate_request
 
-from api.apps.service_errors import service_error_response
+from api.apps.handler_support import acting_scope
+from api.apps.service_errors import not_found_response, service_error_response
 from api.db.services import ingestion_service
 from api.db.services.service_errors import ServiceError
 from api.utils.api_utils import json_result
@@ -78,8 +79,12 @@ def _settings() -> Settings:
 
 @document_response(BackendEnvelope, 200)
 async def parser_backends() -> Response:
-    """Expose finite configured names only; provider addresses and tokens stay operator-side."""
-    return json_result({"available": list(_settings().deepdoc.configured_pdf_backends())})
+    """The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side."""
+    settings = _settings()
+    scope = await acting_scope(request.args.get("tenant_id"))
+    if scope is None:
+        return not_found_response()
+    return json_result({"available": list(settings.deepdoc.pdf_backends_for(scope.tenant_id))})
 
 
 @validate_request(ParseBody)

@@ -2,10 +2,11 @@
 
 import pytest
 
+from rag.parsers.types import CLOUD_PDF_BACKENDS
 from test.helpers.accounts import AccountRegistry
 from test.helpers.chrome_cdp import ChromeSession
 from test.helpers.fake_provider import running_stack_fake_provider
-from test.helpers.ingest import upload_text
+from test.helpers.ingest import doc_row, start_parse, upload_text
 from test.helpers.planted import planted_pdf
 from test.testcases.conftest import BASE_URL
 from test.testcases.test_dataset_flow import create, workspace
@@ -32,6 +33,11 @@ def assert_saved_pdf_backend(ingress, backend):
             ok(api(ingress, "PATCH", route, owner.token, body={"parser_config": {"layout_recognize": backend}}))
             assert ok(api(ingress, "GET", route, owner.token))["layout_recognize"] == backend
             names = ok(api(ingress, "GET", "/api/v1/parser-backends", owner.token))["available"]
+            if backend in CLOUD_PDF_BACKENDS and backend not in names:
+                started = start_parse(ingress, owner, dataset, [doc["id"]])
+                assert started.status_code == 409 and started.json()["data"]["reason"] == "pdf_backend_not_allowed", started.text
+                assert doc_row(ingress, owner, dataset, doc["id"])["run"] == "0"
+            assert api(ingress, "GET", "/api/v1/parser-backends", owner.token, params={"tenant_id": "0" * 32}).status_code == 404
             expected = "false" if backend in names else "true"
             scene = Scene(ingress, owner, fake, dataset)
             with ChromeSession() as browser:

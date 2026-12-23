@@ -112,7 +112,7 @@ _ROWS: tuple[tuple[str, tuple[str, ...], str, str, str, tuple[str, ...]], ...] =
     ('GET', ('api', 'v1', 'models', 'default'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('PATCH', ('api', 'v1', 'models', 'default'), 'python', 'jwt', 'tenant', ('owner', 'admin')),
     ('GET', ('api', 'v1', 'openapi.json'), 'python', 'api', 'none', ()),
-    ('GET', ('api', 'v1', 'parser-backends'), 'python', 'api', 'none', ('owner', 'admin', 'normal')),
+    ('GET', ('api', 'v1', 'parser-backends'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),
     ('GET', ('api', 'v1', 'pipelines'), 'go', 'none', 'none', ()),
     ('GET', ('api', 'v1', 'pipelines', '{id}'), 'go', 'none', 'none', ()),
     ('GET', ('api', 'v1', 'providers'), 'python', 'api', 'tenant', ('owner', 'admin', 'normal')),

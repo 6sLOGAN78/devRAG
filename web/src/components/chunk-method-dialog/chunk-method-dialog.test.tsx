@@ -165,6 +165,16 @@ describe("Chunking method dialog, document mode (UI-13, UI-14)", () => {
     expect(within(next.dialog).getByRole("checkbox", { name: "Use layout analysis" })).toBeChecked();
   });
 
+  it("asks for the PDF parsers of the dataset's workspace and explains one it may not use", async () => {
+    setFileExtra(server, documentRow(1).id, { layoutRecognize: "somark" });
+    server.pdfBackends = { t1: ["deepdoc", "tcadp"] };
+    const { dialog } = await openFirst();
+    const select = await within(dialog).findByTestId("field-pdf-backend");
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Tencent LKEAP" })).toBeEnabled());
+    expect(within(select).getByRole("option", { name: "SoMark" })).toBeDisabled();
+    expect(within(dialog).getByText("SoMark isn't available in this workspace. Ask an operator to turn it on before parsing.")).toBeInTheDocument();
+  });
+
   it("saves layout off and restores the switch when reopened", async () => {
     const { dialog, user } = await openFirst();
     await user.click(within(dialog).getByRole("checkbox", { name: "Use layout analysis" }));
@@ -591,7 +601,7 @@ describe("Picture controls", () => {
     const option = within(dialog).getByTestId("chunk-method-option-picture");
     expect(option).not.toBeDisabled();
     await user.click(option);
-    expect(within(dialog).getByTestId("picture-settings-note")).toHaveTextContent("vision model");
+    expect(within(dialog).getByTestId("picture-settings-note")).toHaveTextContent("Without a vision model, only the text in the image is read.");
     await user.click(within(dialog).getByTestId("field-picture-ocr-only"));
     expect(within(dialog).getByTestId("field-image-model")).toBeDisabled();
     await user.click(within(dialog).getByTestId("chunk-method-submit"));

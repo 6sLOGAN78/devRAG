@@ -140,6 +140,8 @@ deepdoc:
   tcadp_region: '${PDF_BACKEND_TCADP_REGION:-}'
   somark_url: '${PDF_BACKEND_SOMARK_URL:-}'
   somark_version: '${PDF_BACKEND_SOMARK_VERSION:-}'
+  tcadp_tenants: '${PDF_BACKEND_TCADP_TENANTS:-}'
+  somark_tenants: '${PDF_BACKEND_SOMARK_TENANTS:-}'
   opendataloader_url: '${PDF_BACKEND_OPENDATALOADER_URL:-}'
   opendataloader_version: '${PDF_BACKEND_OPENDATALOADER_VERSION:-}'
 

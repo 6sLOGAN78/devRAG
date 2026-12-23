@@ -12,7 +12,7 @@ from api.db.services import llm_service, model_defaults_service, provider_servic
 from api.db.services.parser_config import validate_parser_config
 from api.db.services.service_errors import ServiceError
 from common.model_capabilities import TYPE_BITS, legacy_types, legacy_union, types_for_bits
-from common.settings import LlmSettings
+from common.settings import DeepDocSettings, LlmSettings
 from rag.llm import PROVIDER_SPECS, UnknownProvider, resolve_provider
 from rag.llm.errors import LLMErrorCode, ModelException
 from test.helpers.app import memory_settings
@@ -464,7 +464,7 @@ def test_worker_parse_and_chunk_turns_selected_ocr_blocks_into_chunks_through_th
         return driver.parse_pdf(content, sizes, selected).blocks
 
     monkeypatch.setattr("api.db.services.tenant_model_service.get_defaults", lambda tenant: SimpleNamespace(ocr="mistral-ocr-2505@Mistral"))
-    settings = SimpleNamespace(deepdoc=SimpleNamespace(url="http://deepdoc:9390", api_token="t" * 32, timeout_seconds=5), ingest=SimpleNamespace(xlsx_max_cells=1000))
+    settings = SimpleNamespace(deepdoc=DeepDocSettings(url="http://deepdoc:9390", api_token="t" * 32, timeout_seconds=5), ingest=SimpleNamespace(xlsx_max_cells=1000))
     deps = SimpleNamespace(settings=settings, embedder=SimpleNamespace(ocr_pdf=ocr_pdf), storage=None,
                            limiters=SimpleNamespace(chunk_limiter=nullcontext(), minio_limiter=nullcontext()))
     ctx = SimpleNamespace(parser_id="naive", doc_suffix=".pdf", tenant_id="a" * 32, task_id="t" * 32, from_page=0, to_page=1000000,

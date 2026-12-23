@@ -107,8 +107,8 @@ endpoints:
      note: authenticated since plan 02-14 (D-19)}
   - {method: GET, path: /api/v1/openapi.json, owner: python, auth: api, roles: [], scope: none, implemented: true,
      note: R-113 requires authentication; frontend types come from the offline scripts/export_openapi.py}
-  - {method: GET, path: /api/v1/parser-backends, owner: python, auth: api, roles: [owner, admin, normal], scope: none, implemented: true,
-     note: plan 06-26 exposes only operator-configured PDF backend names; no address or token}
+  - {method: GET, path: /api/v1/parser-backends, owner: python, auth: api, roles: [owner, admin, normal], scope: tenant, implemented: true,
+     note: plan 06-26 exposes only the configured PDF backend names the workspace may use (R-271); no address or token}
 
   # --- Phase 2, Go-owned, handlers not built yet ---
   - {method: POST, path: /api/v1/users, owner: go, auth: none, roles: [], scope: none, implemented: true}

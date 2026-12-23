@@ -95,7 +95,7 @@ const FIELD_NAMES = ["chunkSize", "delimiters", "overlap", "pageRanges", "layout
 export function ChunkMethodForm({ target, settings, pendingRef, onClose }: ChunkMethodFormProps) {
   const { t } = useTranslation();
   const ocrModels = useModelsRequest("ocr");
-  const pdfBackends = useQuery({ queryKey: ["parser-backends"], queryFn: listExternalPdfBackends, retry: false });
+  const pdfBackends = useQuery({ queryKey: ["ws", target.tenantId, "parser-backends"], queryFn: () => listExternalPdfBackends(target.tenantId), retry: false });
   const mode: SettingsMode = target.mode;
   const workspaceName = useWorkspaceName(target.tenantId);
   const updateDocument = useUpdateDocumentSettingsRequest();

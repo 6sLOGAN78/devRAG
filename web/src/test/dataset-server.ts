@@ -135,6 +135,8 @@ export interface DatasetServer {
   datasets: Record<string, DatasetRow>;
   documents: Record<string, DocumentRow[]>;
   models: Record<string, unknown>[];
+  /** Workspace id to the PDF parsers it may use. */
+  pdfBackends: Record<string, string[]>;
   /** `created_by` of documents stored by the upload endpoint. */
   uploader: string;
   adapter: AxiosAdapter;
@@ -162,6 +164,7 @@ export function createDatasetServer(): DatasetServer {
     datasets: {},
     documents: {},
     models: [],
+    pdfBackends: {},
     uploader: "u1",
     adapter: undefined as never,
     reset: () => {
@@ -172,6 +175,7 @@ export function createDatasetServer(): DatasetServer {
       server.datasets = {};
       server.documents = {};
       server.models = [];
+      server.pdfBackends = {};
       server.uploader = "u1";
       state.clear();
     },
@@ -194,6 +198,7 @@ export function createDatasetServer(): DatasetServer {
       if (answer !== undefined) return answer;
     }
     if (key === "GET /v1/tenant/list") return ok(config, server.memberships);
+    if (key === "GET /api/v1/parser-backends") return ok(config, { available: server.pdfBackends[String((config.params as Record<string, unknown> | undefined)?.tenant_id)] ?? [] });
     if (key === "GET /api/v1/models") return ok(config, server.models);
     if (key === "GET /api/v1/models/default") return ok(config, { chat: "", embedding: "" });
     if (key === "POST /api/v1/documents/upload") {

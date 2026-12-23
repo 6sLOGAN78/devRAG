@@ -3,6 +3,7 @@
     "details": {
       "reason": {
         "noText": "This PDF has no readable text.",
+        "pictureNoText": "No text was found in this picture. To describe it instead, choose a vision model in its chunking settings.",
         "unsupported": "Parsing isn't available yet for this file type.",
         "chunker": "The chosen chunking method isn't available yet.",
         "damaged": "The file is damaged or incomplete and couldn't be opened.",
@@ -22,6 +23,7 @@
         "documentGone": "The document was deleted while it was being parsed.",
         "unknown": "Parsing failed for an unexpected reason.",
         "nativeUnavailable": "The native parsing service is not available. Try again shortly.",
+        "pdfBackendNotAllowed": "This workspace isn't allowed to use the chosen paid PDF parser. Ask an operator to allow it, or choose another parser.",
         "cloudParserForbidden": "The cloud PDF parser rejected its credentials. Ask an operator to check the configuration.",
         "cloudParserTimeout": "The cloud PDF parser did not finish in time.",
         "chunkTooLong": "The whole document exceeds the embedding model context. Choose another chunking method.",
@@ -42,6 +44,7 @@
         "unavailable": "Parsing isn't available yet for this file type.",
         "chunker": "This document is set to a chunking method that isn't available yet. Choose General, then parse.",
         "model": "This dataset's embedding model is no longer available in the workspace. Add it again in model settings, then parse.",
+        "pdfBackend": "This workspace isn't allowed to use the paid PDF parser chosen for this document. Ask an operator to allow it, or choose another parser.",
         "queue": "The parsing queue isn't available right now. Nothing was started. Try again in a moment.",
         "index": "The search index isn't available right now. Nothing was changed. Try again in a moment.",
         "limited": "Too many requests right now. Wait a moment, then try again.",
