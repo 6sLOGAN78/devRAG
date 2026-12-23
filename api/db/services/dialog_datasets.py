@@ -34,7 +34,7 @@ def live_datasets(ids: Iterable[str], *, lock: bool = False) -> dict[str, Datase
     """The live datasets among ``ids`` (a deleted or wasted dataset is simply absent). Needs an open connection scope.
 
     ``lock`` holds the rows until the caller's transaction ends, so that no embedding model changes between the check and the save
-    (``assistants_with_other_models`` is the other half)."""
+    (``paired_with_other_model`` is the other half)."""
     wanted = list(dict.fromkeys(ids))
     if not wanted:
         return {}
@@ -91,8 +91,10 @@ def next_kb_ids(stored: Sequence[str], requested: Sequence[str], tenant_id: str,
     return merged
 
 
-def assistants_with_other_models(tenant_id: str, dataset_id: str, embd_id: str) -> int:
-    """How many assistants pair ``dataset_id`` with a live dataset whose embedding model is not ``embd_id``. Needs an open connection scope.
+def paired_with_other_model(tenant_id: str, dataset_id: str, embd_id: str) -> bool:
+    """Whether any assistant pairs ``dataset_id`` with a live dataset whose embedding model is not ``embd_id``. Needs an open connection scope.
+
+    Private assistants of other members count too, so the caller learns only yes or no: no number, name or id.
 
     One question is embedded once per turn, so such an assistant could answer nothing. For a race-free answer, call it in the transaction
     that already holds the dataset's row lock."""
@@ -102,4 +104,4 @@ def assistants_with_other_models(tenant_id: str, dataset_id: str, embd_id: str) 
         if isinstance(row.kb_ids, list) and dataset_id in row.kb_ids
     ]
     known = live_datasets(i for ids in bound for i in ids)
-    return sum(any(i in known and known[i].embd_id != embd_id for i in ids) for ids in bound)
+    return any(i in known and known[i].embd_id != embd_id for ids in bound for i in ids)

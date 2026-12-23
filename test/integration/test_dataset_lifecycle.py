@@ -394,7 +394,7 @@ def test_the_embedding_model_cannot_change_while_an_assistant_pairs_the_dataset_
     other = make(settings, owner)
     chat_id = bind(owner, dataset.id, other.id)
     err = refused(lambda: update(settings, owner, dataset, {"embd_id": EMBED_B, "description": "must not land"}))
-    assert (err.kind, err.reason, err.data) == (Kind.CONFLICT, "embedding_mismatch", {"count": 1})
+    assert (err.kind, err.reason, err.data) == (Kind.CONFLICT, "embedding_mismatch", None), "no count: it would include other members' private assistants"
     assert kb_row(dataset.id)[2] == EMBED_A
     assert kbsvc.field_mapping(raw_es, index_name(owner.tenant_id), "q_16_vec") is None, "a refused change provisions nothing"
     with DB.connection_context():

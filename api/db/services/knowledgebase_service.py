@@ -43,7 +43,7 @@ from api.db.models import Connector2Kb, DatasetAlteration, DatasetJob, Document,
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
 from api.db.services import file_service, tenant_model_service
 from api.db.services.auth_service import Principal
-from api.db.services.dialog_datasets import assistants_with_other_models
+from api.db.services.dialog_datasets import paired_with_other_model
 from api.db.services.parser_config import MAX_PARSER_CONFIG, require_buildable, validate_parser_config  # noqa: F401  (MAX_PARSER_CONFIG is re-exported)
 from api.db.services.service_errors import Kind, ServiceError
 from api.db.services.tenant_scope import PERMISSION_ME, PERMISSION_TEAM, ActingScope, can_manage_dataset, dataset_visible, scope_for_tenant
@@ -482,11 +482,8 @@ def _validated_changes(dataset: DatasetRecord, changes: Mapping[str, Any]) -> _F
 
 
 def _require_same_model_in_assistants(tenant_id: str, dataset_id: str, embd_id: str) -> None:
-    count = assistants_with_other_models(tenant_id, dataset_id, embd_id)
-    if count:
-        raise ServiceError(
-            Kind.CONFLICT, reasons.EMBEDDING_MISMATCH, "an assistant uses this dataset together with datasets on another embedding model", data={"count": count}
-        )
+    if paired_with_other_model(tenant_id, dataset_id, embd_id):
+        raise ServiceError(Kind.CONFLICT, reasons.EMBEDDING_MISMATCH, "an assistant uses this dataset together with datasets on another embedding model")
 
 
 def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, changes: Mapping[str, Any], *, doc_store: DocStoreConnection | None = None) -> DatasetRecord:
