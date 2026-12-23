@@ -23,6 +23,16 @@ class BackendUnavailable(Exception):
     """A selected provider is absent or did not return its declared dialect."""
 
 
+# httpx timeouts bound each read, not the whole request, so a backend sending one byte per read window never timed out (audit R2
+# WR-07). Bodies are read against this total; the worst overrun is one read window.
+TOTAL_DEADLINE_SECONDS = 50.0
+
+
+def _past(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise BackendUnavailable()
+
+
 @dataclass(frozen=True)
 class BackendEndpoint:
     url: str
@@ -49,6 +59,7 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
     if endpoint.token:
         headers["Authorization"] = f"Bearer {endpoint.token}"
     try:
+        deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
         with httpx.Client(base_url=endpoint.url, timeout=50, transport=transport, follow_redirects=False, trust_env=False) as client:
             with client.stream("POST", path, headers=headers, files={"files": ("source.pdf", content, "application/pdf")}, data=fields) as response:
                 if response.status_code != 200 or "application/json" not in response.headers.get("content-type", ""):
@@ -56,6 +67,7 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
                 payload = bytearray()
                 for chunk in response.iter_bytes():
                     payload.extend(chunk)
+                    _past(deadline)
                     if len(payload) > 32 * 1024 * 1024:
                         raise BackendUnavailable()
         def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -84,10 +96,10 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
         with httpx.Client(base_url=endpoint.url, timeout=35, transport=transport, follow_redirects=False, trust_env=False) as client:
             with client.stream("POST", path, headers=headers, files={"file": ("source.pdf", content, "application/pdf")}, data=fields) as response:
                 if response.status_code == 200:
-                    return _bounded_zip(response)
+                    return _bounded_zip(response, deadline)
                 if response.status_code != 202 or "application/json" not in response.headers.get("content-type", ""):
                     raise BackendUnavailable()
-                pending = _bounded_status(response, fields["request_id"])
+                pending = _bounded_status(response, fields["request_id"], deadline)
             if pending["status"] in {"failed", "canceled", "submission_unknown"}:
                 raise BackendUnavailable()
             request_id = fields["request_id"]
@@ -96,11 +108,11 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
             status_path = f"/v1/file_parse/{request_id}"
             while time.monotonic() < deadline:
                 with client.stream("GET", status_path, headers=headers, timeout=min(3, max(0.1, deadline - time.monotonic()))) as status:
-                    pending = _bounded_status(status, request_id)
+                    pending = _bounded_status(status, request_id, deadline)
                 if pending["status"] == "completed":
                     with client.stream("GET", status_path + "/result", headers=headers,
                                        timeout=min(5, max(0.1, deadline - time.monotonic()))) as result:
-                        return _bounded_zip(result)
+                        return _bounded_zip(result, deadline)
                 if pending["status"] in {"failed", "canceled", "submission_unknown"}:
                     raise BackendUnavailable()
                 time.sleep(min(0.5, max(0, deadline - time.monotonic())))
@@ -109,23 +121,25 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
         raise BackendUnavailable() from None
 
 
-def _bounded_zip(response: httpx.Response) -> bytes:
+def _bounded_zip(response: httpx.Response, deadline: float) -> bytes:
     if response.status_code != 200 or "application/zip" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
     for chunk in response.iter_bytes():
         payload.extend(chunk)
+        _past(deadline)
         if len(payload) > 32 * 1024 * 1024:
             raise BackendUnavailable()
     return bytes(payload)
 
 
-def _bounded_status(response: httpx.Response, request_id: str) -> dict[str, Any]:
+def _bounded_status(response: httpx.Response, request_id: str, deadline: float) -> dict[str, Any]:
     if response.status_code not in {200, 202} or "application/json" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
     for chunk in response.iter_bytes():
         payload.extend(chunk)
+        _past(deadline)
         if len(payload) > 4096:
             raise BackendUnavailable()
     value = json.loads(payload)

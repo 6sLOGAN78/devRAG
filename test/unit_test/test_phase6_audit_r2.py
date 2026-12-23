@@ -595,3 +595,41 @@ def test_pptx_table_over_the_cell_or_table_text_limit_is_too_large_not_damaged(t
     deck.save(path)
     with pytest.raises(FileTooLarge):
         list(pptx_parser.parse(SourceFile(path, "pptx", path.stat().st_size), ParseReport()))
+
+
+# ---------------------------------------------------------------- WR-07: total deadline for operator PDF backends
+
+
+class _Clock:
+    def __init__(self, step: float) -> None:
+        self.now, self.step = 0.0, step
+
+    def __call__(self) -> float:
+        self.now += self.step
+        return self.now
+
+
+def _trickle(sent: list[int], body: bytes):
+    for _ in range(1000):
+        sent.append(1)
+        yield b" "
+    yield body
+
+
+@pytest.mark.parametrize("helper", ["request_json", "request_attachment"])
+def test_operator_backend_trickling_response_stops_at_the_total_deadline(monkeypatch, helper):
+    import httpx
+
+    from rag.parsers import backend_registry
+
+    monkeypatch.setattr(backend_registry.time, "monotonic", _Clock(5.0))
+    monkeypatch.setattr(backend_registry.time, "sleep", lambda seconds: None)
+    sent: list[int] = []
+    media = "application/json" if helper == "request_json" else "application/zip"
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, headers={"content-type": media}, content=_trickle(sent, b"{}")))
+    endpoint = backend_registry.BackendEndpoint("http://docling:5001", "1.0")
+    call = getattr(backend_registry, helper)
+    fields = {"request_id": "r" * 32} if helper == "request_attachment" else {}
+    with pytest.raises(backend_registry.BackendUnavailable):
+        call(endpoint, "/v1/convert/file", b"%PDF-1.4\n", fields, transport=transport)
+    assert 0 < len(sent) < 1000, "the trickle was read past the total deadline"
