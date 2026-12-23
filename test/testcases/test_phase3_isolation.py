@@ -439,6 +439,7 @@ NORMAL_IS_REFUSED_ON_A_RESOURCE = frozenset(
         "DELETE /api/v1/datasets/{dataset_id}/documents",
         # Phase 4 writes on A's document: the uploader, the dataset creator, an owner or an admin (D-02, D-15, D-26)
         "POST /api/v1/datasets/{dataset_id}/documents/parse",
+        "PATCH /api/v1/datasets/{dataset_id}/documents/metadatas",  # every selected document needs that same right (R-265)
         "PATCH /api/v1/datasets/{dataset_id}/documents/{doc_id}",
         "POST /api/v1/datasets/{dataset_id}/documents/batch-update-status",
         "POST /api/v1/datasets/{dataset_id}/documents/{doc_id}/chunks",
