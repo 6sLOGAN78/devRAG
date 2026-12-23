@@ -328,6 +328,15 @@ def _check_cap(ctx: TaskContext, count: int) -> None:
         parsed_chunk_id(ctx.doc_id, ctx.from_page, count - 1, ctx.to_page)  # raises too_many_chunks before any embedding
 
 
+def _within_enrichment_cap(ctx: TaskContext, count: int, feature: str) -> bool:
+    """Model enrichment is bounded to MAX_ENRICHED_CHUNKS per task (R-252, R-253). A longer document is still indexed, without that
+    feature, and the task says so; it no longer fails as file_too_large (audit R2 WR-09)."""
+    if count <= MAX_ENRICHED_CHUNKS:
+        return True
+    task_service.set_progress(ctx.task_id, PARSED_PROGRESS, f"Skipped generated {feature}: this task has {count} chunks and the limit is {MAX_ENRICHED_CHUNKS}.")
+    return False
+
+
 def run_pipeline(ctx: TaskContext, control: TaskControl, deps: PipelineDeps) -> PipelineResult:
     """Run one task. Raises ``TaskCancelled``, ``LockLost`` or ``TaskFailure``; the caller marks the task done or failed."""
     with _step("fetch", ctx):
@@ -358,11 +367,11 @@ def run_pipeline(ctx: TaskContext, control: TaskControl, deps: PipelineDeps) -> 
     keyword_count = ctx.parser_config.get("auto_keywords", 0)
     question_count = ctx.parser_config.get("auto_questions", 0)
     if chunks and (keyword_count or question_count):
-        with _step("embed", ctx):
-            if type(keyword_count) is not int or not 0 <= keyword_count <= 32 or type(question_count) is not int or not 0 <= question_count <= 16:
+        if type(keyword_count) is not int or not 0 <= keyword_count <= 32 or type(question_count) is not int or not 0 <= question_count <= 16:
+            with _step("embed", ctx):
                 raise TaskFailure("embed", "provider_refused")
-            if len(chunks) > MAX_ENRICHED_CHUNKS:
-                raise TaskFailure("embed", "file_too_large")
+    if chunks and (keyword_count or question_count) and _within_enrichment_cap(ctx, len(chunks), "keywords and questions"):
+        with _step("embed", ctx):
             from api.db.services.tenant_model_service import get_defaults
             model_id = get_defaults(ctx.tenant_id).chat
             if not model_id:
@@ -380,12 +389,12 @@ def run_pipeline(ctx: TaskContext, control: TaskControl, deps: PipelineDeps) -> 
         with _step("embed", ctx):
             allowed = ctx.parser_config.get("allowed_tags")
             model_id = ctx.parser_config.get("tag_model_id")
-            if len(chunks) > MAX_ENRICHED_CHUNKS:
-                raise TaskFailure("embed", "file_too_large")
             if not isinstance(allowed, list) or not allowed:
                 raise TaskFailure("embed", "provider_refused")
             if not isinstance(model_id, str) or not model_id:
                 raise TaskFailure("embed", "model_unavailable")
+    if chunks and ctx.parser_config.get("auto_tags", False) and _within_enrichment_cap(ctx, len(chunks), "tags"):
+        with _step("embed", ctx):
             controlled_tags = []
             for start in range(0, len(chunks), ENRICHMENT_BATCH):
                 control.check()
@@ -399,12 +408,12 @@ def run_pipeline(ctx: TaskContext, control: TaskControl, deps: PipelineDeps) -> 
         with _step("embed", ctx):
             schema = ctx.parser_config.get("metadata_schema")
             model_id = ctx.parser_config.get("metadata_model_id")
-            if len(chunks) > MAX_ENRICHED_CHUNKS:
-                raise TaskFailure("embed", "file_too_large")
             if not isinstance(schema, list) or not schema:
                 raise TaskFailure("embed", "provider_refused")
             if not isinstance(model_id, str) or not model_id:
                 raise TaskFailure("embed", "model_unavailable")
+    if chunks and ctx.parser_config.get("auto_metadata", False) and _within_enrichment_cap(ctx, len(chunks), "metadata"):
+        with _step("embed", ctx):
             extracted = {}
             for start in range(0, len(chunks), ENRICHMENT_BATCH):
                 control.check()

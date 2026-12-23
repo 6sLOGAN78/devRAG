@@ -37,7 +37,7 @@ def _text_pairs(blocks):
         raise ChunkTooLong()
     source, question, answer = [], [], None
     count = 0
-    for line in text.splitlines(keepends=True):
+    for line in [part + "\n" for part in text.split("\n")[:-1]] + ([text.rsplit("\n", 1)[-1]] if not text.endswith("\n") else []):
         match = _MARKER.fullmatch(line.rstrip("\r\n"))
         if match and match[1].casefold() in QUESTIONS:
             if source:

@@ -39,7 +39,8 @@ class DeepDocClient:
     def __init__(self, settings: DeepDocSettings, *, transport: httpx.BaseTransport | None = None):
         self.settings, self.transport = settings, transport
 
-    def _request(self, endpoint: str, path: Path | bytes, options: dict[str, Any] | None, *, binary: bool = False):
+    def _request(self, endpoint: str, path: Path | bytes, options: dict[str, Any] | None, *, binary: bool = False,
+                 media: tuple[str, bytes] = ("image/jpeg", b"\xff\xd8")):
         if not self.settings.url or len(self.settings.api_token) < 24:
             raise NativeUnavailable()
         try:
@@ -97,7 +98,7 @@ class DeepDocClient:
                         if len(result) > 32 * 1024 * 1024:
                             raise FileTooLarge()
                     if binary:
-                        if not response.headers.get("content-type", "").startswith("image/jpeg") or not result.startswith(b"\xff\xd8"):
+                        if not response.headers.get("content-type", "").startswith(media[0]) or not result.startswith(media[1]):
                             raise NativeUnavailable()
                         return bytes(result)
                     data = json.loads(result)
@@ -149,6 +150,10 @@ class DeepDocClient:
             return decode_asset(data["image"])
         except (KeyError, InvalidAsset):
             raise NativeUnavailable() from None
+
+    def select_pages(self, path: Path, start: int, end: int) -> bytes:
+        """A PDF of zero-based pages ``start``..``end - 1``, cut inside DeepDoc so the worker never loads PDFium (R-234)."""
+        return self._request("/v1/document/pages", path, {"start": start, "end": end}, binary=True, media=("application/pdf", b"%PDF-"))
 
     def page_image(self, path: Path, page: int, zoom: float = 3) -> bytes:
         return self._request("/v1/page-image", path, {"page": page, "zoom": zoom}, binary=True)

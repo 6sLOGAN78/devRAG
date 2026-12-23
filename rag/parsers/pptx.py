@@ -11,11 +11,11 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.exc import PackageNotFoundError
 
 from common.settings import Settings
-from rag.parsers.errors import FileDamaged, NoReadableText, FileTooLarge
-from rag.parsers.slides import Slide
-from rag.parsers.tables import Table, TableCell
+from rag.parsers.errors import FileDamaged, FileTooLarge, NoReadableText
 from rag.parsers.limits import check_ooxml_limits
 from rag.parsers.ooxml_images import OOXMLImages
+from rag.parsers.slides import Slide
+from rag.parsers.tables import MAX_TABLE_TEXT, Table, TableCell
 from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
 
 _DAMAGE = (zipfile.BadZipFile, KeyError, ValueError, AttributeError, PackageNotFoundError, etree.XMLSyntaxError, OSError)
@@ -29,7 +29,12 @@ def _shape_blocks(shapes, skip_id, identity):
             grid = shape.table
             if len(grid.rows) > 256 or len(grid.columns) > 128 or len(grid.rows) * len(grid.columns) > 4096:
                 raise FileTooLarge()
-            cells = tuple(TableCell(r, c, cell.text.strip(), cell.span_height, cell.span_width, r == 0) for r, row in enumerate(grid.rows) for c, cell in enumerate(row.cells) if not cell.is_spanned)
+            found = [(r, c, cell) for r, row in enumerate(grid.rows) for c, cell in enumerate(row.cells) if not cell.is_spanned]
+            texts = [cell.text.strip() for _, _, cell in found]
+            # Over the cell or table text limit is a size refusal, not damage (audit R2 WR-04).
+            if any(len(text) > 4096 for text in texts) or sum(map(len, texts)) > MAX_TABLE_TEXT:
+                raise FileTooLarge()
+            cells = tuple(TableCell(r, c, text, cell.span_height, cell.span_width, r == 0) for (r, c, cell), text in zip(found, texts, strict=True))
             table = Table(len(grid.rows), len(grid.columns), cells)
             yield ParsedBlock(table.plain_text(), "table", table=table, slide=identity)
         elif getattr(shape, "has_text_frame", False) and shape.shape_id != skip_id:

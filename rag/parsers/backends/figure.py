@@ -9,7 +9,9 @@ from dataclasses import replace
 from rag.parsers.errors import NoReadableText
 from rag.parsers.types import PageBox, ParsedBlock
 
-_TAG = re.compile(r"<\s*/?\s*[A-Za-z][^>]*>")
+# A tag starts right after "<" (no space), as HTML requires; "revenue < budget and cost > plan" is plain text, not markup (audit R2
+# WR-06). Captions are stored literally; renderers escape chunk text.
+_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
 
 
 def _plain_caption(describe: Callable[[bytes, str], str], content: bytes, context: str) -> str:
@@ -44,7 +46,9 @@ def caption_figures(blocks: list[ParsedBlock], describe: Callable[[bytes, str], 
             captions[image.sha256] = _plain_caption(describe, image.content, context)
         caption = captions[image.sha256]
         result.append(replace(block, text=caption, kind="image", assets=(replace(image, caption=caption),)))
-    if not captions:
+    # A 12-page task range with no figure is ordinary for a layout backend: keep its text (audit R2 CR-05). Only a range that has
+    # neither a caption nor any text is unreadable.
+    if not captions and not any(block.text.strip() for block in result):
         raise NoReadableText()
     return result
 
