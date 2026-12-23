@@ -769,6 +769,11 @@ def test_a_token_is_judged_as_its_user_not_elevated_to_the_workspace_role(world:
     assert triple(call(w.client, "DELETE", DATASETS, token, {}, body={"ids": [dataset_id]})) == FORBIDDEN
     team_docs = f"{DATASETS}/{dataset_id}/documents"
     assert triple(call(w.client, "DELETE", team_docs, token, {}, body={"ids": [member_doc["id"]]})) == FORBIDDEN
+    # dataset jobs and derived-index deletion follow the same rule (audit R3 CR-02)
+    assert triple(call(w.client, "POST", f"{DATASETS}/{dataset_id}/jobs", token, {}, body={"type": "raptor"})) == FORBIDDEN
+    assert triple(call(w.client, "POST", f"{DATASETS}/{dataset_id}/jobs", token, {}, body={"type": "enrich"})) == FORBIDDEN
+    assert triple(call(w.client, "POST", f"{DATASETS}/{dataset_id}/jobs/{uuid.uuid4().hex}/cancel", token, {})) == FORBIDDEN
+    assert triple(call(w.client, "DELETE", f"{DATASETS}/{dataset_id}/raptor", token, {})) == FORBIDDEN
     assert succeeded(call(w.client, "GET", f"{DATASETS}/{dataset_id}", token, {})), "reading is not management"
     still = {d["id"] for d in _ok_data(call(w.client, "GET", team_docs, w.a.token, {}, query={"page_size": "100"}), "list")["items"]}
     assert member_doc["id"] in still, "the refused removal deleted nothing"

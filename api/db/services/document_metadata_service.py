@@ -16,9 +16,10 @@ from api.db.models import Document, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
 from api.db.services.auth_service import Principal
 from api.db.services.document_service import authorize_upload
-from api.db.services.knowledgebase_service import load_visible_dataset, _named_lock, upload_lock_name
+from api.db.services.knowledgebase_service import _named_lock, load_visible_dataset, require_no_running_job, upload_lock_name
 from api.db.services.parser_config import ParserConfig
 from api.db.services.service_errors import Kind, ServiceError
+from api.db.services.tenant_scope import can_remove_document
 from api.utils import reasons
 from common.doc_store.doc_store_base import DocStoreError, OrderByExpr, index_name
 from common.settings import Settings
@@ -264,11 +265,18 @@ def batch_edit_metadata(
     with _named_lock(upload_lock_name(dataset_id), 10, "another change to this dataset is running, try again shortly"):
         visible = authorize_upload(principal, dataset_id)
         with DB.connection_context():
-            documents = list(Document.select(Document.id, Document.kb_id, Document.run, Document.meta_fields).where((Document.kb_id == dataset_id) & Document.id.in_(ids)))
+            documents = list(Document.select(Document.id, Document.kb_id, Document.run, Document.meta_fields, Document.created_by).where((Document.kb_id == dataset_id) & Document.id.in_(ids)))
         if len(documents) != len(ids):
             raise ServiceError(Kind.NOT_FOUND, reasons.DATASET_NOT_FOUND, "not found")
+        # The same per-document right as a single-document change, judged on the permission subject (D-09, D-26).
+        # One refused document refuses the whole batch before anything is read or written.
+        for document in documents:
+            if not can_remove_document(document.created_by, visible.dataset.created_by, principal.user_id, visible.scope.subject):
+                raise ServiceError(Kind.FORBIDDEN, reasons.FORBIDDEN, "forbidden")
         if any(document.run == "1" for document in documents):
             raise ServiceError(Kind.CONFLICT, reasons.PARSE_RUNNING, "wait for parsing to finish before editing metadata")
+        with DB.connection_context():
+            require_no_running_job(dataset_id, "wait for the dataset job to finish before editing metadata")
         changed = {}
         try:
             for document in documents:

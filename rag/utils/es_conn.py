@@ -73,6 +73,19 @@ def _guard(operation: str) -> Iterator[None]:
         raise DocStoreError(f"document store {operation} failed") from None
 
 
+def _incomplete(body: dict[str, Any]) -> bool:
+    """A by-query write that skipped rows. With ``conflicts="proceed"`` a row changed meanwhile is only counted in ``version_conflicts``;
+    per-row errors go to ``failures``; ``timed_out`` means the run stopped early. Any of them leaves part of the match unchanged."""
+    return bool(body.get("failures") or body.get("version_conflicts") or body.get("timed_out"))
+
+
+def _require_complete(body: dict[str, Any], operation: str) -> None:
+    if _incomplete(body):
+        logger.warning("document store request was incomplete", extra={"operation": operation, "version_conflicts": body.get("version_conflicts"),
+                                                                       "failures": len(body.get("failures") or []), "timed_out": bool(body.get("timed_out"))})
+        raise DocStoreError(f"document store {operation} was incomplete")
+
+
 def _same_vector_mapping(existing: dict[str, Any], wanted: dict[str, Any]) -> bool:
     if any(existing.get(key) != wanted.get(key) for key in _VECTOR_COMPARED_KEYS):
         return False
@@ -227,9 +240,10 @@ class ESConnection(DocStoreConnection):
         require_dataset_id(dataset_id)
         with _guard("delete dataset rows"):
             try:
-                self._client.delete_by_query(index=index, query={"term": {"kb_id": dataset_id}}, refresh=True, conflicts="proceed")
+                body = self._client.delete_by_query(index=index, query={"term": {"kb_id": dataset_id}}, refresh=True, conflicts="proceed").body
             except NotFoundError:
                 return
+        _require_complete(body, "delete dataset rows")
 
     def index_exist(self, index_name: str, dataset_id: str | None = None) -> bool:
         index = validate_single_index(index_name)
@@ -297,7 +311,8 @@ class ESConnection(DocStoreConnection):
         script = {"lang": "painless", "source": UPDATE_SCRIPT, "params": {"fields": new_value}}
         with _guard("update"):
             body = self._client.update_by_query(index=index, query=query, script=script, refresh=True, conflicts="proceed").body
-        return not body.get("failures")
+        # With conflicts="proceed" a row changed by a concurrent writer is skipped and only counted (audit R3 WR-01).
+        return not _incomplete(body)
 
     def stats(self, condition: dict, index_name: str, dataset_id: str, sum_field: str | None = None) -> StatsResult:
         index = validate_single_index(index_name)
@@ -324,6 +339,7 @@ class ESConnection(DocStoreConnection):
         query = {"bool": {"filter": _filter_clauses(condition, [dataset_id])}}
         with _guard("delete"):
             body = self._client.delete_by_query(index=index, query=query, refresh=True, conflicts="proceed").body
+        _require_complete(body, "delete")  # a partial delete must not look complete to the caller
         return int(body.get("deleted", 0))
 
     def search(

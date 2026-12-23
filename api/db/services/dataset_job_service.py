@@ -12,11 +12,10 @@ from typing import Any
 from api.db.database import DB, transaction
 from api.db.models import DatasetJob, Document, DocumentAsset, Knowledgebase, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
-from api.db.services.auth_service import Principal
-from api.db.services.knowledgebase_service import load_visible_dataset
-from api.db.services.service_errors import Kind, ServiceError
-from api.db.services.tenant_scope import can_manage_dataset
 from api.db.services import tenant_model_service
+from api.db.services.auth_service import Principal
+from api.db.services.knowledgebase_service import _require_manage, load_visible_dataset
+from api.db.services.service_errors import Kind, ServiceError
 from api.utils import reasons
 from common.settings import Settings
 from rag.queue.factory import get_queue
@@ -62,9 +61,9 @@ def _config(raw: object, job_type: str = JOB_TYPE) -> dict[str, Any]:
 
 
 def _owned(principal: Principal, dataset_id: str):
+    """The dataset the caller may manage: judged on the permission subject, so a token is never elevated to its owner's role (D-26)."""
     visible = load_visible_dataset(principal, dataset_id)
-    if not can_manage_dataset(visible.dataset.created_by, principal.user_id, visible.scope.role):
-        raise ServiceError(Kind.FORBIDDEN, reasons.FORBIDDEN, "forbidden")
+    _require_manage(visible, principal.user_id)
     return visible
 
 

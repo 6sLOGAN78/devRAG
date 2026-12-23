@@ -431,6 +431,12 @@ def _require_manage(visible: VisibleDataset, user_id: str) -> None:
         raise _forbidden()
 
 
+def require_no_running_job(dataset_id: str, message: str) -> None:
+    """409 ``already_running`` while a dataset job rewrites this dataset's chunks; call inside a connection scope (audit R3 WR-01)."""
+    if DatasetJob.select(DatasetJob.id).where((DatasetJob.kb_id == dataset_id) & (DatasetJob.status == "running")).exists():
+        raise ServiceError(Kind.CONFLICT, reasons.ALREADY_RUNNING, message)
+
+
 @contextmanager
 def _named_lock(name: str, timeout: int, busy_message: str) -> Iterator[None]:
     lock = DatabaseLock(name, timeout)
@@ -524,6 +530,7 @@ def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, ch
             if rank_changed and store is not None:
                 if Document.select(Document.id).where((Document.kb_id == dataset.id) & (Document.run == "1")).exists():
                     raise ServiceError(Kind.CONFLICT, reasons.PARSE_RUNNING, "wait for parsing to finish before changing PageRank")
+                require_no_running_job(dataset.id, "wait for the dataset job to finish before changing PageRank")
                 try:
                     done = store.update({"kb_id": [dataset.id]}, {"pagerank_fea": pagerank or None}, index_name(tenant_id), dataset.id)
                 except DocStoreError:

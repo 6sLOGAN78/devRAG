@@ -17,8 +17,9 @@ Listing and deletion (plan 03-17; DOC-08, DOC-14, DOC-15):
 * ``list_documents`` / ``list_view``: one page of a visible dataset's documents, newest first, optional escaped ``LIKE`` on the name.
 * ``delete_documents`` is all-or-nothing. Every id must belong to the dataset (one ``NOT_FOUND`` otherwise) and the caller must be allowed to
   remove each (``FORBIDDEN``) before anything changes. The index is pruned first (``DocStoreConnection.delete`` by ``doc_id``; an unavailable
-  index is ``UNAVAILABLE`` ``index_unavailable`` and nothing else changes). Then, under the same dataset lock uploads use and in one transaction,
-  the documents are locked again (a concurrent delete of the same ids loses with ``NOT_FOUND``), their tasks, links and rows go, the dataset's
+  index is ``UNAVAILABLE`` ``index_unavailable`` and nothing else changes). Then, under the same dataset lock uploads and RAPTOR publication
+  use, the dataset's RAPTOR summary rows leave the index (they paraphrase every source; a refused delete is ``index_unavailable`` and the rows
+  stay), and in one transaction the documents are locked again (a concurrent delete of the same ids loses with ``NOT_FOUND``), their tasks, links and rows go, the dataset's
   counters drop, and ``file_service.release_files`` frees a ``file`` row only when no link in the workspace still points to it. The freed blobs
   are removed after the commit, best effort. A caller with an API token is not given its owner's role: only the uploader or the dataset's
   creator may remove (``tenant_scope.can_remove_document`` is called with the permission subject, D-26, Pitfall 6).
@@ -541,6 +542,13 @@ def delete_documents(
     except (LockTimeoutError, LockError):
         raise ServiceError(Kind.UNAVAILABLE, reasons.BUSY, "another change to this dataset is running, try again shortly") from None
     try:
+        # Summaries paraphrase every source of their generation, so removing any source removes them. Under the dataset lock, the
+        # same lock a RAPTOR worker holds to insert, and before the rows go: a refused delete changes nothing (audit R3 CR-03).
+        try:
+            engine.delete({"origin_kwd": "raptor"}, index_name(scope.tenant_id), dataset.id)
+        except DocStoreError as exc:
+            logger.warning("document delete could not prune RAPTOR summaries tenant=%s dataset=%s error=%s", scope.tenant_id, dataset.id, type(exc).__name__)
+            raise ServiceError(Kind.UNAVAILABLE, reasons.INDEX_UNAVAILABLE, "the search index is not available, try again shortly") from None
         with DB.connection_context():
             freed = _remove_rows(dataset.id, wanted)
     finally:
@@ -563,7 +571,8 @@ def _remove_rows(dataset_id: str, wanted: list[str]) -> list[str]:
                 if len(locked) != len(wanted) or any(doc.kb_id != dataset_id for doc in locked):
                     raise _not_found()  # a concurrent delete got there first: nothing is changed
                 freed = file_service.release_files(wanted)
-                DatasetJob.update(status="cancelled").where((DatasetJob.kb_id == dataset_id) &
+                stamp = current_timestamp_ms()
+                DatasetJob.update(status="cancelled", update_time=stamp, update_date=timestamp_to_date(stamp)).where((DatasetJob.kb_id == dataset_id) &
                     (DatasetJob.job_type == "raptor") & (DatasetJob.status == "running")).execute()
                 derived = list(DocumentAsset.select(DocumentAsset.object_key).where(
                     (DocumentAsset.kb_id == dataset_id) & (DocumentAsset.kind == "raptor")))
