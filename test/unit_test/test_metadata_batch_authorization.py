@@ -55,6 +55,7 @@ def stored(monkeypatch):
     state = {"ids": []}
     monkeypatch.setattr(metadata, "DB", SimpleNamespace(connection_context=nullcontext, atomic=nullcontext))
     monkeypatch.setattr(metadata, "_named_lock", lambda *_a: nullcontext())
+    monkeypatch.setattr(metadata, "require_no_running_job", lambda *_a: None)  # no dataset job is running
     monkeypatch.setattr(Document, "select", classmethod(lambda cls, *_f: Query(state["ids"])))
     return state
 

@@ -1,11 +1,11 @@
 """Authorized, bounded current-source tag inventory and checked association deletion."""
-from collections import Counter
 import re
 import time
+from collections import Counter
 
 from api.db.database import DB
 from api.db.models import Document
-from api.db.services.knowledgebase_service import load_visible_dataset, _require_manage, _named_lock, upload_lock_name
+from api.db.services.knowledgebase_service import _named_lock, _require_manage, load_visible_dataset, require_no_running_job, upload_lock_name
 from api.db.services.service_errors import Kind, ServiceError
 from api.utils import reasons
 from common.doc_store.doc_store_base import DocStoreError, OrderByExpr, index_name
@@ -122,6 +122,8 @@ def delete_tags(settings,principal,dataset_id,labels,*,doc_store=None):
         _require_manage(visible,principal.user_id)
         with DB.connection_context():
             running=Document.select(Document.id).where((Document.kb_id==dataset_id)&(Document.run=="1")).exists()
+            if not running:
+                require_no_running_job(dataset_id,"wait for the dataset job to finish before deleting tags")
         if running:
             raise ServiceError(Kind.CONFLICT,reasons.PARSE_RUNNING,"wait for parsing to finish before deleting tags")
         deleted=set()

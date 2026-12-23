@@ -16,7 +16,7 @@ from api.db.models import Document, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
 from api.db.services.auth_service import Principal
 from api.db.services.document_service import authorize_upload
-from api.db.services.knowledgebase_service import _named_lock, load_visible_dataset, upload_lock_name
+from api.db.services.knowledgebase_service import _named_lock, load_visible_dataset, require_no_running_job, upload_lock_name
 from api.db.services.parser_config import ParserConfig
 from api.db.services.service_errors import Kind, ServiceError
 from api.db.services.tenant_scope import can_remove_document
@@ -275,6 +275,8 @@ def batch_edit_metadata(
                 raise ServiceError(Kind.FORBIDDEN, reasons.FORBIDDEN, "forbidden")
         if any(document.run == "1" for document in documents):
             raise ServiceError(Kind.CONFLICT, reasons.PARSE_RUNNING, "wait for parsing to finish before editing metadata")
+        with DB.connection_context():
+            require_no_running_job(dataset_id, "wait for the dataset job to finish before editing metadata")
         changed = {}
         try:
             for document in documents:
