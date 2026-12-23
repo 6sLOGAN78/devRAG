@@ -96,5 +96,8 @@ describe("safe answer Markdown", () => {
     expect(screen.getAllByTestId("cite-pill").map((pill) => pill.getAttribute("data-cite-index"))).toEqual(["3"]);
   });
   it("renders adjacent markers as adjacent pills", () => { show("##0$$##3$$"); expect(screen.getAllByTestId("cite-pill").map((pill) => pill.textContent)).toEqual(["1", "4"]); });
+  it.each([["Start ##9$$ ", "Start"], ["##9$$ Start", "Start"], ["# Title ##9$$", "Title"], ["a ##9$$ b", "a  b"], ["**x** ##9$$", "x"]])("leaves no edge space where an unknown marker was dropped: %s", (value, text) => {
+    const { container } = show(value); expect(container.textContent).toBe(text);
+  });
   it("does not hold partial markers after the final frame", () => { const { container } = show("answer ##3$", { streaming: false }); expect(container.textContent).toContain("##3$"); });
 });

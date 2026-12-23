@@ -40,6 +40,15 @@ const LITERAL = new Set(["text", "html"]);
 /** Interactive containers: a pill (a button) must not be nested inside an anchor. */
 const LINKS = new Set(["link", "linkReference"]);
 
+/** Blocks whose edge whitespace the parser already trimmed; removing a marker at an edge must not bring it back. */
+const TRIMMED = new Set(["paragraph", "heading", "tableCell"]);
+
+function trimEdges(nodes: MdNode[]): void {
+  const first = nodes[0], last = nodes.at(-1);
+  if (first?.type === "text") first.value = first.value?.trimStart();
+  if (last?.type === "text") last.value = last.value?.trimEnd();
+}
+
 /** Split one literal node at its markers. Known markers become citations; unknown ones are dropped. */
 function splitLiteral(node: MdNode, known: ReadonlySet<number>): MdNode[] | null {
   const value = node.value ?? "";
@@ -89,6 +98,7 @@ function linkChildren(parent: MdNode, known: ReadonlySet<number>, hoisted: Citat
     linkChildren(child, known, hoisted);
     next.push(child);
   }
+  if (TRIMMED.has(parent.type)) trimEdges(next);
   parent.children = next;
 }
 
