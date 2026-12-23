@@ -233,7 +233,7 @@ class DocStoreConnection(ABC):
 
     @abstractmethod
     def delete_idx(self, index_name: str, dataset_id: str) -> None:
-        """Remove one dataset's rows. The shared tenant index itself is kept."""
+        """Remove one dataset's rows. The shared tenant index itself is kept. Raises ``DocStoreError`` when any row was skipped."""
 
     @abstractmethod
     def index_exist(self, index_name: str, dataset_id: str | None = None) -> bool: ...
@@ -266,7 +266,7 @@ class DocStoreConnection(ABC):
 
     @abstractmethod
     def delete(self, condition: dict, index_name: str, dataset_id: str) -> int:
-        """Delete the matching rows of one dataset and return how many."""
+        """Delete the matching rows of one dataset and return how many. Raises ``DocStoreError`` when the engine skipped any (a partial delete)."""
 
     @abstractmethod
     def stats(self, condition: dict, index_name: str, dataset_id: str, sum_field: str | None = None) -> StatsResult:
