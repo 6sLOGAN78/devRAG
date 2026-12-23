@@ -94,3 +94,26 @@ def test_fallback_caps_two_citations_per_sentence():
 def test_fallback_empty_answer_does_not_embed():
     result = insert_citations("   ", {0: [1, 0, 0]}, lambda _: pytest.fail("embed should not run"))
     assert not result.inserted and result.text == "   "
+
+
+_HUGE = "1" * 5000  # beyond Python's 4300-digit int() conversion limit (audit R1 M-01)
+
+
+@pytest.mark.parametrize(
+    ("raw", "count", "wanted"),
+    [
+        (f"x ##{_HUGE}$$ y", 3, "x  y"),
+        (f"x ## {_HUGE} $$ y", 3, "x  y"),
+        (f"x [ID:{_HUGE}] y", 3, "x  y"),
+        (f"x [{_HUGE}] y", 3, f"x [{_HUGE}] y"),
+        (f"x ##{'0' * 5000}1$$", 3, "x ##1$$"),
+        ("x ##1234567$$ ##0$$", 3, "x  ##0$$"),
+    ],
+    ids=["canonical", "spaced", "id-bracket", "bare-bracket-kept", "leading-zeros", "seven-digits"],
+)
+def test_canonicalise_treats_oversized_markers_as_out_of_range(raw, count, wanted):
+    assert canonicalise(raw, count) == wanted
+
+
+def test_valid_indices_ignores_oversized_markers():
+    assert valid_indices(f"a ##{_HUGE}$$ b ##1$$", 3) == [1]

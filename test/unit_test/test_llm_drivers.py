@@ -4,6 +4,7 @@ Ollama and Azure are proven here only (no live key exists for them, D-03). Backo
 """
 from __future__ import annotations
 
+import asyncio
 import gc
 import logging
 import subprocess
@@ -18,6 +19,7 @@ from rag.llm.chat_model import ALLOWED_GEN_CONF_KEYS, Base, LiteLLMBase, _estima
 from rag.llm.errors import LLMErrorCode, ModelException
 from rag.llm.stream import Usage
 from test.helpers.fake_provider import CHAT_PIECES, CHAT_TEXT, FAKE_KEY, SECRET_ECHO_KEY, fake_provider  # noqa: F401  (fixture)
+from test.helpers.wait import wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -305,6 +307,118 @@ async def test_a_loopback_base_url_is_refused_when_private_addresses_are_not_all
         _ = [p async for p in llm.async_chat_streamly("s", HISTORY, {})]
     assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST
     assert fake_provider.requests == []
+
+
+@pytest.mark.parametrize("streaming", [False, True], ids=["chat", "stream"])
+async def test_base_url_dns_lookup_runs_off_the_event_loop(monkeypatch, streaming):
+    """Audit R1 M-02: the SSRF guard's getaddrinfo must not block the request loop; refusal semantics are unchanged."""
+    import asyncio
+
+    from common.net import url_guard
+
+    on_loop: list[bool] = []
+
+    def resolve(_host, _port):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        raise OSError("lookup failed")
+
+    monkeypatch.setattr(url_guard, "_default_resolve", resolve)
+    llm = make("OpenAI-API-Compatible", "m", "http://chat-host.invalid:8000/v1", allow_private=False)
+    with pytest.raises(ModelException) as info:
+        if streaming:
+            _ = [p async for p in llm.async_chat_streamly("s", HISTORY, {})]
+        else:
+            await llm.async_chat("s", HISTORY, {})
+    assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and "unresolvable" in info.value.safe_message
+    assert on_loop and not any(on_loop)
+
+
+class BlockingResolver:
+    """Stands in for getaddrinfo: each lookup records its host and blocks until the test releases it."""
+
+    def __init__(self) -> None:
+        import threading
+
+        self.release = threading.Event()
+        self.hosts: list[str] = []
+        self._lock = threading.Lock()
+
+    def __call__(self, host, _port):
+        with self._lock:
+            self.hosts.append(host)
+        if not self.release.wait(timeout=20):
+            raise OSError("test resolver was not released")
+        return ["93.184.216.34"]  # a public address, so the guard accepts it
+
+
+@pytest.fixture
+def blocking_resolver(monkeypatch):
+    from common.net import url_guard
+
+    resolver = BlockingResolver()
+    monkeypatch.setattr(url_guard, "_default_resolve", resolver)
+    yield resolver
+    resolver.release.set()
+
+
+def _custom(host: str, timeout: float = 30) -> LiteLLMBase:
+    return make("OpenAI-API-Compatible", "m", f"http://{host}:8000/v1", allow_private=False, timeout=timeout)
+
+
+async def test_a_slow_base_url_lookup_times_out_closed(blocking_resolver):
+    """Audit R1 M-02: the waiter gives up at min(5 s, call timeout) with the guard's typed refusal; no request is sent."""
+    llm = _custom("slow-dns.invalid", timeout=0.3)
+    with pytest.raises(ModelException) as info:
+        await llm.async_chat("s", HISTORY, {})
+    assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and not info.value.retryable
+    assert info.value.safe_message == "base URL rejected: unresolvable"
+    assert blocking_resolver.hosts == ["slow-dns.invalid"]
+
+
+async def test_default_hosts_and_ip_literals_proceed_while_the_guard_pool_is_full(blocking_resolver, fake_provider):  # noqa: F811
+    import dataclasses
+
+    from rag.llm import chat_model
+
+    workers = chat_model._GUARD_EXECUTOR._max_workers
+    held = [asyncio.create_task(_custom(f"h{index}.invalid")._checked_target(None)) for index in range(workers)]
+    try:
+        await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == workers, timeout=5, interval=0.01)
+        default = make("OpenAI-API-Compatible", "local-model", fake_provider.base_url, key=None)
+        default.spec = dataclasses.replace(default.spec, default_base_url=fake_provider.base_url)
+        literal = make("OpenAI-API-Compatible", "local-model", fake_provider.base_url, key=None)  # 127.0.0.1, guarded inline
+        assert not chat_model._needs_lookup(literal.api_base)
+        for llm in (default, literal):
+            text, _ = await asyncio.wait_for(llm.async_chat("s", HISTORY, {}), timeout=10)
+            assert text == CHAT_TEXT
+        assert len(blocking_resolver.hosts) == workers  # neither call queued a lookup
+    finally:
+        blocking_resolver.release.set()
+        results = await asyncio.gather(*held, return_exceptions=True)
+    assert all(result is not None and not isinstance(result, BaseException) for result in results)
+
+
+async def test_concurrent_calls_to_one_custom_host_all_proceed(monkeypatch):
+    """Tenants share model hosts: concurrent lookups for one host run side by side and none is refused."""
+    import threading
+
+    from common.net import url_guard
+
+    callers = 6
+    together = threading.Barrier(callers, timeout=5)  # passes only if all lookups are in flight at once
+
+    def resolve(_host, _port):
+        together.wait()
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(url_guard, "_default_resolve", resolve)
+    results = await asyncio.gather(*(_custom("shared-model-host.invalid")._checked_target(None) for _ in range(callers)))
+    assert [result.host for result in results] == ["shared-model-host.invalid"] * callers
+    assert all(result.addresses == ("93.184.216.34",) for result in results)
 
 
 # --- interface and lazy import ----------------------------------------------------------------------------------
