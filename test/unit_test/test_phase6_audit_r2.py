@@ -518,3 +518,25 @@ def test_pipeline_uses_the_enrichment_cap_helper_instead_of_failing_the_task():
     source = inspect.getsource(pipeline.run_pipeline)
     assert source.count("_within_enrichment_cap(") == 3
     assert "len(chunks) > MAX_ENRICHED_CHUNKS" not in source
+
+
+# ---------------------------------------------------------------- WR-08: long recipient and attachment lists
+
+
+def test_email_with_many_recipients_and_attachments_still_chunks_within_budget():
+    from rag.chunking.email import EmailConfig, chunk
+    from rag.nlp.token_count import count_tokens
+    from rag.parsers.email_types import EmailEnvelope, IgnoredAttachment
+    from rag.parsers.types import ParsedBlock
+
+    recipients = tuple(f"member.number{i}@lists.example.test" for i in range(64))
+    attachments = tuple(IgnoredAttachment(f"scan-{i:03d}-quarterly-report.pdf", "application/pdf", f"1.{i}") for i in range(40))
+    envelope = EmailEnvelope("owner@example.test", recipients, "Harbor wall survey", "Mon, 21 Dec 2026 10:00:00 +0000", "<id@example.test>", "1", attachments)
+    body = "The harbor wall is 52 metres long and owner 73 keeps the light. " * 20
+    made = list(chunk([ParsedBlock(body, email=envelope)], EmailConfig(chunk_token_num=512)))
+    assert made and all(c.token_num <= 512 for c in made)
+    text = made[0].text
+    assert "member.number0@lists.example.test" in text and "member.number63@lists.example.test" not in text and "(+59 more)" in text
+    assert "scan-000-quarterly-report.pdf" in text and "35 more ignored attachments" in text
+    assert count_tokens(envelope.prefix()) <= 512 // 2
+    assert "52 metres" in "".join(c.text for c in made)
