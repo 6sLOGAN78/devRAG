@@ -248,3 +248,15 @@ def test_session_cap_refuses_before_provider_and_releases_lock(world: World, fak
     assert error.kind is Kind.CONFLICT and fake.chat_requests() == []
     lock = sessions.acquire_turn(world.embed_settings, session)
     assert lock.release()
+
+
+def test_hits_that_fit_no_context_budget_get_the_empty_response(world: World, fake: FakeProvider) -> None:
+    """Audit R1 M-03: retrieval found chunks but none fit the budget, so the model must not answer without knowledge."""
+    fake.reset()
+    empty_text = "Nothing in the selected datasets fits this assistant's context."
+    # An 8000-token system prompt leaves no knowledge budget on the default 8192-token model meta.
+    chat = new_chat(world, prompt_config={"system": "事实" * 4000, "empty_response": empty_text}, llm_setting={"max_tokens": 8192})
+    final = complete(world, chat)
+    assert final["empty"] is True and final["answer"] == empty_text
+    assert final["reference"]["chunks"] == [] and fake.chat_requests() == []
+    assert stored(world, chat, final["session_id"])[-1]["content"] == empty_text

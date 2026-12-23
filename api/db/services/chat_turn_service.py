@@ -130,10 +130,14 @@ def prepare_turn(settings: Settings, principal: Principal, request: Mapping[str,
             found = retrieval_service.retrieve_for_chat(settings, assistant, binding.tenant_id, binding.usable_dataset_ids, question)
             hits = found.hits
             empty = not hits
-        if empty:
+
+        def empty_plan() -> TurnPlan:
             lock.renew()
             return TurnPlan(chat_id, session_id, message_id, binding.tenant_id, principal.user_id, tuple(binding.usable_dataset_ids), True,
                             assistant.prompt_config["empty_response"], (), Prompt("", []), {}, None, lock, started_at, notice, None, settings)
+
+        if empty:
+            return empty_plan()
         try:
             bundle = LLMBundle(binding.tenant_id, assistant.llm_id, "chat", settings=settings)
         except ServiceError as exc:
@@ -141,6 +145,10 @@ def prepare_turn(settings: Settings, principal: Principal, request: Mapping[str,
                 raise ServiceError(Kind.CONFLICT, reasons.MODEL_UNAVAILABLE, "that model is not available in this workspace") from None
             raise
         prompt, used = _prompt(assistant, history, question, hits, bundle)
+        if hits and not used:
+            # Without the knowledge block the model would answer ungrounded and uncited (audit R1 M-03, D-15).
+            logger.warning("no retrieved chunk fits the context budget chat=%s session=%s hits=%d", chat_id, session_id, len(hits))
+            return empty_plan()
         embedder = _embedding_bundle(settings, binding.tenant_id, binding.usable_dataset_ids[0]) if used else None
         lock.renew()
         return TurnPlan(chat_id, session_id, message_id, binding.tenant_id, principal.user_id, tuple(binding.usable_dataset_ids), False,
