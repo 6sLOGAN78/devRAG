@@ -358,57 +358,67 @@ class BlockingResolver:
 @pytest.fixture
 def blocking_resolver(monkeypatch):
     from common.net import url_guard
-    from rag.llm import chat_model
 
     resolver = BlockingResolver()
     monkeypatch.setattr(url_guard, "_default_resolve", resolver)
     yield resolver
     resolver.release.set()
-    wait_until(lambda: not chat_model._guard_slots, timeout=10, interval=0.01)
 
 
-async def test_a_slow_base_url_lookup_times_out_closed_and_frees_its_slot_later(blocking_resolver):
+def _custom(host: str, timeout: float = 30) -> LiteLLMBase:
+    return make("OpenAI-API-Compatible", "m", f"http://{host}:8000/v1", allow_private=False, timeout=timeout)
+
+
+async def test_a_slow_base_url_lookup_times_out_closed(blocking_resolver):
     """Audit R1 M-02: the waiter gives up at min(5 s, call timeout) with the guard's typed refusal; no request is sent."""
-    from rag.llm import chat_model
-
-    llm = make("OpenAI-API-Compatible", "m", "http://slow-dns.invalid:8000/v1", allow_private=False, timeout=0.3)
+    llm = _custom("slow-dns.invalid", timeout=0.3)
     with pytest.raises(ModelException) as info:
         await llm.async_chat("s", HISTORY, {})
     assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and not info.value.retryable
     assert info.value.safe_message == "base URL rejected: unresolvable"
     assert blocking_resolver.hosts == ["slow-dns.invalid"]
-    assert chat_model._guard_slots == {"slow-dns.invalid": 1}  # the worker is still inside getaddrinfo
-    blocking_resolver.release.set()
-    await asyncio.to_thread(wait_until, lambda: not chat_model._guard_slots, timeout=5, interval=0.01)
 
 
-async def test_lookups_per_host_are_capped_and_default_hosts_skip_the_pool(blocking_resolver, fake_provider):  # noqa: F811
-    """A host at its cap is refused at once; a default-host call proceeds while every guard worker is busy."""
+async def test_default_hosts_and_ip_literals_proceed_while_the_guard_pool_is_full(blocking_resolver, fake_provider):  # noqa: F811
     import dataclasses
 
     from rag.llm import chat_model
 
-    def slow(host: str) -> LiteLLMBase:
-        return make("OpenAI-API-Compatible", "m", f"http://{host}:8000/v1", allow_private=False, timeout=30)
-
-    held = [asyncio.create_task(slow(host)._checked_target(None)) for host in ("a.invalid", "a.invalid", "b.invalid", "b.invalid")]
+    workers = chat_model._GUARD_EXECUTOR._max_workers
+    held = [asyncio.create_task(_custom(f"h{index}.invalid")._checked_target(None)) for index in range(workers)]
     try:
-        await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == 4, timeout=5, interval=0.01)
-        assert chat_model._guard_slots == {"a.invalid": 2, "b.invalid": 2}  # all four guard workers are occupied
-        with pytest.raises(ModelException) as info:
-            await slow("a.invalid")._checked_target(None)
-        assert info.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and info.value.safe_message == "base URL rejected: busy"
-        assert len(blocking_resolver.hosts) == 4  # refused before any lookup was queued
-
+        await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == workers, timeout=5, interval=0.01)
         default = make("OpenAI-API-Compatible", "local-model", fake_provider.base_url, key=None)
         default.spec = dataclasses.replace(default.spec, default_base_url=fake_provider.base_url)
-        text, _ = await asyncio.wait_for(default.async_chat("s", HISTORY, {}), timeout=10)
-        assert text == CHAT_TEXT and len(blocking_resolver.hosts) == 4
+        literal = make("OpenAI-API-Compatible", "local-model", fake_provider.base_url, key=None)  # 127.0.0.1, guarded inline
+        assert not chat_model._needs_lookup(literal.api_base)
+        for llm in (default, literal):
+            text, _ = await asyncio.wait_for(llm.async_chat("s", HISTORY, {}), timeout=10)
+            assert text == CHAT_TEXT
+        assert len(blocking_resolver.hosts) == workers  # neither call queued a lookup
     finally:
         blocking_resolver.release.set()
         results = await asyncio.gather(*held, return_exceptions=True)
     assert all(result is not None and not isinstance(result, BaseException) for result in results)
-    await asyncio.to_thread(wait_until, lambda: not chat_model._guard_slots, timeout=5, interval=0.01)
+
+
+async def test_concurrent_calls_to_one_custom_host_all_proceed(monkeypatch):
+    """Tenants share model hosts: concurrent lookups for one host run side by side and none is refused."""
+    import threading
+
+    from common.net import url_guard
+
+    callers = 6
+    together = threading.Barrier(callers, timeout=5)  # passes only if all lookups are in flight at once
+
+    def resolve(_host, _port):
+        together.wait()
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(url_guard, "_default_resolve", resolve)
+    results = await asyncio.gather(*(_custom("shared-model-host.invalid")._checked_target(None) for _ in range(callers)))
+    assert [result.host for result in results] == ["shared-model-host.invalid"] * callers
+    assert all(result.addresses == ("93.184.216.34",) for result in results)
 
 
 # --- interface and lazy import ----------------------------------------------------------------------------------
