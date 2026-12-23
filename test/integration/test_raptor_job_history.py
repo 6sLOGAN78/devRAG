@@ -1,4 +1,7 @@
-"""Deleting the RAPTOR index cancels only an active generation and keeps past outcomes (audit R3 WR-03).
+"""Deleting the RAPTOR index revokes the running and done generations and keeps failed and cancelled outcomes (audit R3 WR-03).
+
+``done`` is revoked on purpose: visible_summaries and read_artifact accept only a ``done`` job, so the revocation hides the
+old generation even when the index delete fails (fail closed).
 
 Runs on a scratch MySQL database with the real migrations; the index and storage are in-memory fakes, so no shared tenant
 data is read or written.
@@ -50,7 +53,7 @@ def _job(job_id: str, status: str) -> None:
     DatasetJob.update(create_time=STALE_TIME, update_time=STALE_TIME).where(DatasetJob.id == job_id).execute()
 
 
-def test_only_the_running_generation_is_cancelled(scratch, monkeypatch):
+def test_running_and_done_generations_are_revoked_failed_and_cancelled_are_kept(scratch, monkeypatch):
     visible = SimpleNamespace(scope=SimpleNamespace(tenant_id=TENANT))
     monkeypatch.setattr(jobs, "_owned", lambda *_a: visible)
     statuses = {"1" * 32: "done", "2" * 32: "failed", "3" * 32: "cancelled", "4" * 32: "running"}
@@ -62,6 +65,6 @@ def test_only_the_running_generation_is_cancelled(scratch, monkeypatch):
     assert result["deleted_count"] == 0
     with DB.connection_context():
         after = {row.id: row for row in DatasetJob.select().where(DatasetJob.kb_id == DATASET)}
-    assert {job_id: row.status for job_id, row in after.items()} == {**statuses, "4" * 32: "cancelled"}
-    assert int(after["4" * 32].update_time) > STALE_TIME, "the cancellation is stamped"
-    assert all(int(after[job_id].update_time) == STALE_TIME for job_id in ("1" * 32, "2" * 32, "3" * 32)), "past outcomes keep their time"
+    assert {job_id: row.status for job_id, row in after.items()} == {**statuses, "1" * 32: "cancelled", "4" * 32: "cancelled"}
+    assert all(int(after[job_id].update_time) > STALE_TIME for job_id in ("1" * 32, "4" * 32)), "the revocation is stamped"
+    assert all(int(after[job_id].update_time) == STALE_TIME for job_id in ("2" * 32, "3" * 32)), "failed and cancelled runs keep their time"

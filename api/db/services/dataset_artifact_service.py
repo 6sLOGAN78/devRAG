@@ -120,11 +120,13 @@ def delete_derived_index(settings: Settings, principal: Principal, dataset_id: s
                                                   (DatasetJob.tenant_id == tenant_id) &
                                                   (DatasetJob.job_type == "raptor")).order_by(DatasetJob.create_time.desc()))
             generation = jobs[0].id if jobs else ""
-            # Only an active generation is stopped; finished and failed runs keep their outcome and time (audit R3 WR-03).
-            active = [job.id for job in jobs if job.status == "running"]
-            if active:
+            # Revoke before the index delete, and fail closed: visible_summaries and read_artifact accept only the summaries and
+            # artifact of a `done` job, so cancelling the running and done generations hides them even if the delete below raises
+            # or leaves rows behind. `failed` and already `cancelled` runs never served anything and keep their recorded outcome.
+            revoked = [job.id for job in jobs if job.status in ("running", "done")]
+            if revoked:
                 DatasetJob.update(status="cancelled", progress_msg="Cancelled by RAPTOR deletion.", **dataset_job_service._stamp()).where(
-                    DatasetJob.id.in_(active) & (DatasetJob.status == "running")).execute()
+                    DatasetJob.id.in_(revoked) & DatasetJob.status.in_(("running", "done"))).execute()
         try:
             removed = engine.delete({"origin_kwd": "raptor"}, index_name(tenant_id), dataset_id)
         except DocStoreError:
