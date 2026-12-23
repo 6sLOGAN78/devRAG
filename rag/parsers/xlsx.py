@@ -135,7 +135,7 @@ def _merge_ranges(ws, budget: int) -> tuple[list[tuple[int, int, int, int]], int
 def _extract_tables(source, max_cells):
     from collections import defaultdict
 
-    from rag.parsers.tables import Table, TableCell
+    from rag.parsers.tables import MAX_TABLE_TEXT, Table, TableCell
 
     # Read-only only. Untrusted worksheet dimensions are ignored so a forged small range cannot bypass the cap; real cells and merge
     # areas share one budget.
@@ -186,8 +186,35 @@ def _extract_tables(source, max_cells):
             data_size = min(256, 4096 // columns) - depth
             if data_size < 1:
                 raise FileTooLarge()
-            for start in range(depth + 1, rows + 1, data_size):
-                stop = min(rows, start + data_size - 1)
+
+            def row_cost(r: int) -> int:
+                """Upper bound of the text row ``r`` adds to a window: a merge's text is counted on every row it covers."""
+                cost = 0
+                for c in range(1, columns + 1):
+                    merge = merge_at(r, c)
+                    if merge is not None and c != merge[0]:
+                        continue
+                    cell = value(merge[1], merge[0], merge) if merge else value(r, c)
+                    size = 0 if cell is None else len(str(cell))
+                    if size > 4096:
+                        raise FileTooLarge()  # one cell over the table cell limit is too large, not damage (audit R2 WR-04)
+                    cost += size
+                return cost
+
+            # Windows hold at most data_size rows and, with the repeated header, at most MAX_TABLE_TEXT characters, so a sheet of
+            # ordinary notes becomes several tables instead of being refused (audit R2 WR-04).
+            header_cost = sum(row_cost(r) for r in range(1, depth + 1))
+            windows = []
+            start = depth + 1
+            while start <= rows:
+                stop, used = start, header_cost + row_cost(start)
+                if used > MAX_TABLE_TEXT:
+                    raise FileTooLarge()
+                while stop < rows and stop - start + 1 < data_size and used + (cost := row_cost(stop + 1)) <= MAX_TABLE_TEXT:
+                    stop, used = stop + 1, used + cost
+                windows.append((start, stop))
+                start = stop + 1
+            for start, stop in windows:
                 physical = list(range(1, depth + 1)) + list(range(start, stop + 1))
                 selected = {r: i for i, r in enumerate(physical)}
                 cells = []

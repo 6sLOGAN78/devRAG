@@ -540,3 +540,58 @@ def test_email_with_many_recipients_and_attachments_still_chunks_within_budget()
     assert "scan-000-quarterly-report.pdf" in text and "35 more ignored attachments" in text
     assert count_tokens(envelope.prefix()) <= 512 // 2
     assert "52 metres" in "".join(c.text for c in made)
+
+
+# ---------------------------------------------------------------- WR-04: Table method splits by text size instead of rejecting
+
+
+def _notes_sheet(path, rows: int, columns: int, width: int, *, long_cell: int = 0) -> None:
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Notes"
+    ws.append([f"Column {c}" for c in range(columns)])
+    for r in range(rows):
+        ws.append([(f"r{r}c{c} " + "harbor note text " * 8)[:width] for c in range(columns)])
+    if long_cell:
+        ws.cell(2, 1).value = "x" * long_cell
+    wb.save(path)
+
+
+def test_table_method_splits_an_ordinary_wide_text_sheet_into_several_tables(tmp_path):
+    from rag.parsers.tables import MAX_TABLE_TEXT
+
+    path = tmp_path / "notes.xlsx"
+    _notes_sheet(path, 300, 8, 45)
+    blocks = _tables(path)
+    assert len(blocks) > 1
+    assert all(sum(len(c.text) for c in b.table.cells) <= MAX_TABLE_TEXT for b in blocks)
+    assert all(any(c.header and c.text == "Column 0" for c in b.table.cells) for b in blocks)  # the header repeats in each window
+    body = [c.text for b in blocks for c in b.table.cells if not c.header and c.column == 0]
+    assert body == [(f"r{r}c0 " + "harbor note text " * 8)[:45] for r in range(300)]
+    ranges = [b.line_range for b in blocks]
+    assert ranges[0][0] == 2 and ranges[-1][1] == 301 and all(a[1] + 1 == b[0] for a, b in zip(ranges, ranges[1:]))
+
+
+def test_table_method_cell_over_the_cell_limit_is_too_large_not_damaged(tmp_path):
+    path = tmp_path / "long-cell.xlsx"
+    _notes_sheet(path, 3, 2, 10, long_cell=5000)
+    with pytest.raises(FileTooLarge):
+        _tables(path)
+
+
+def test_pptx_table_over_the_cell_or_table_text_limit_is_too_large_not_damaged(tmp_path):
+    import pptx
+    from pptx.util import Inches
+
+    from rag.parsers import pptx as pptx_parser
+
+    path = tmp_path / "deck.pptx"
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    table = slide.shapes.add_table(2, 2, Inches(1), Inches(1), Inches(4), Inches(2)).table
+    table.cell(0, 0).text, table.cell(0, 1).text, table.cell(1, 0).text, table.cell(1, 1).text = "Site", "Notes", "Harbor", "x" * 5000
+    deck.save(path)
+    with pytest.raises(FileTooLarge):
+        list(pptx_parser.parse(SourceFile(path, "pptx", path.stat().st_size), ParseReport()))
