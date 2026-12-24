@@ -772,6 +772,18 @@
       },
       "DeletedTags": {
         "properties": {
+          "complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Complete"
+          },
           "count": {
             "title": "Count",
             "type": "integer"
@@ -1426,6 +1438,18 @@
             },
             "title": "Document Ids",
             "type": "array"
+          },
+          "index_pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Index Pending"
           }
         },
         "required": [
@@ -6304,7 +6328,7 @@
             "description": ""
           }
         },
-        "summary": "Expose finite configured names only; provider addresses and tokens stay operator-side."
+        "summary": "The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side."
       }
     },
     "/api/v1/pipelines": {

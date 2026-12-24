@@ -604,7 +604,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Expose finite configured names only; provider addresses and tokens stay operator-side. */
+        /** The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side. */
         get: operations["get_parser_backends"];
         put?: never;
         post?: never;
@@ -1157,6 +1157,11 @@ export interface components {
         };
         /** DeletedTags */
         DeletedTags: {
+            /**
+             * Complete
+             * @default null
+             */
+            complete: boolean | null;
             /** Count */
             count: number;
             /** Deleted */
@@ -1419,6 +1424,11 @@ export interface components {
             count: number;
             /** Document Ids */
             document_ids: string[];
+            /**
+             * Index Pending
+             * @default null
+             */
+            index_pending: boolean | null;
         };
         /** ErrorView */
         ErrorView: {
