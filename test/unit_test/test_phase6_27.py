@@ -374,7 +374,7 @@ def test_provider_save_probe_sends_one_tiny_document_for_an_ocr_model(monkeypatc
     settings = SimpleNamespace(llm=_settings(), deepdoc=SimpleNamespace())
     monkeypatch.setattr(provider_service.tenant_llm_service, "internal_hosts", lambda s: ())
     spec = resolve_provider("Mistral")
-    got = provider_service._test_model(settings, spec, provider_service.ModelRequest("mistral-ocr-2505", "ocr"), KEY, None, None)
+    got = provider_service._test_model(settings, "t", spec, provider_service.ModelRequest("mistral-ocr-2505", "ocr"), KEY, None, None)
     assert got is None and seen == [("Mistral", "mistral-ocr-2505")]
     provider_service.check_model_names(spec, "default", [provider_service.ModelRequest("mistral-ocr-2505", "ocr")])
     provider_service._check_model_list(spec, "default", [provider_service.ModelRequest("mistral-ocr-2505", "ocr")])

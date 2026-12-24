@@ -365,8 +365,10 @@ def blocking_resolver(monkeypatch):
     resolver.release.set()
 
 
-def _custom(host: str, timeout: float = 30) -> LiteLLMBase:
-    return make("OpenAI-API-Compatible", "m", f"http://{host}:8000/v1", allow_private=False, timeout=timeout)
+def _custom(host: str, timeout: float = 30, workspace: str = "") -> LiteLLMBase:
+    llm = make("OpenAI-API-Compatible", "m", f"http://{host}:8000/v1", allow_private=False, timeout=timeout)
+    llm.workspace = workspace
+    return llm
 
 
 async def test_a_slow_base_url_lookup_times_out_closed(blocking_resolver):
@@ -385,7 +387,7 @@ async def test_default_hosts_and_ip_literals_proceed_while_the_guard_pool_is_ful
     from rag.llm import chat_model
 
     workers = chat_model._GUARD_EXECUTOR._max_workers
-    held = [asyncio.create_task(_custom(f"h{index}.invalid")._checked_target(None)) for index in range(workers)]
+    held = [asyncio.create_task(_custom(f"h{index}.invalid", workspace=f"t{index}")._checked_target(None)) for index in range(workers)]
     try:
         await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == workers, timeout=5, interval=0.01)
         default = make("OpenAI-API-Compatible", "local-model", fake_provider.base_url, key=None)
@@ -416,7 +418,7 @@ async def test_concurrent_calls_to_one_custom_host_all_proceed(monkeypatch):
         return ["93.184.216.34"]
 
     monkeypatch.setattr(url_guard, "_default_resolve", resolve)
-    results = await asyncio.gather(*(_custom("shared-model-host.invalid")._checked_target(None) for _ in range(callers)))
+    results = await asyncio.gather(*(_custom("shared-model-host.invalid", workspace=f"t{index}")._checked_target(None) for index in range(callers)))
     assert [result.host for result in results] == ["shared-model-host.invalid"] * callers
     assert all(result.addresses == ("93.184.216.34",) for result in results)
 
@@ -485,20 +487,47 @@ def test_importing_the_package_does_not_import_litellm(module):
     assert result.returncode == 0, result.stderr[-500:]
 
 
+async def test_drivers_without_a_workspace_share_one_limit(blocking_resolver):
+    """A driver nobody labelled is still bounded, so a forgotten label cannot open the whole pool."""
+    from rag.llm import chat_model
+
+    unlabelled = [asyncio.create_task(_custom(f"u{n}.invalid")._checked_target(None)) for n in range(chat_model._LOOKUPS_PER_WORKSPACE + 2)]
+    labelled = _custom("labelled.invalid", workspace="t")
+    try:
+        await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == chat_model._LOOKUPS_PER_WORKSPACE, timeout=5, interval=0.01)
+        other = asyncio.create_task(labelled._checked_target(None))
+        await asyncio.to_thread(wait_until, lambda: "labelled.invalid" in blocking_resolver.hosts, timeout=2, interval=0.01)
+        assert len(blocking_resolver.hosts) == chat_model._LOOKUPS_PER_WORKSPACE + 1
+    finally:
+        blocking_resolver.release.set()
+        await asyncio.gather(*unlabelled, return_exceptions=True)
+    await other
+
+
+@pytest.mark.parametrize("kind", ["chat", "vision"])
+def test_a_provider_key_test_counts_against_its_workspace(monkeypatch, kind):
+    from types import SimpleNamespace
+
+    from api.db.services import provider_service
+    from rag.llm.vision_model import VisionBase
+
+    seen = []
+    monkeypatch.setattr(LiteLLMBase, "chat", lambda self, *_a, **_k: seen.append(self.workspace))
+    monkeypatch.setattr(VisionBase, "describe", lambda self, *_a, **_k: seen.append(self.workspace))
+    monkeypatch.setattr(provider_service.tenant_llm_service, "internal_hosts", lambda _s: ())
+    provider_service._test_model(SimpleNamespace(llm=LlmSettings()), "t1", resolve_provider("OpenAI"), provider_service.ModelRequest("m", kind), "k", None, None)
+    assert seen == ["t1"]
+
+
 async def test_one_workspace_cannot_fill_the_lookup_pool(blocking_resolver):
     """Audit R1 M-02: a workspace has a few lookups at a time; the rest of the pool stays free for the others."""
     from rag.llm import chat_model
 
-    def custom(host: str, workspace: str) -> LiteLLMBase:
-        llm = _custom(host)
-        llm.workspace = workspace
-        return llm
-
-    greedy = [asyncio.create_task(custom(f"g{n}.invalid", "greedy")._checked_target(None)) for n in range(chat_model._GUARD_EXECUTOR._max_workers + 4)]
+    greedy = [asyncio.create_task(_custom(f"g{n}.invalid", workspace="greedy")._checked_target(None)) for n in range(chat_model._GUARD_EXECUTOR._max_workers + 4)]
     other = None
     try:
         await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == chat_model._LOOKUPS_PER_WORKSPACE, timeout=5, interval=0.01)
-        other = asyncio.create_task(custom("other.invalid", "other")._checked_target(None))
+        other = asyncio.create_task(_custom("other.invalid", workspace="other")._checked_target(None))
         await asyncio.to_thread(wait_until, lambda: "other.invalid" in blocking_resolver.hosts, timeout=2, interval=0.01)
         assert len([host for host in blocking_resolver.hosts if host != "other.invalid"]) == chat_model._LOOKUPS_PER_WORKSPACE
     finally:

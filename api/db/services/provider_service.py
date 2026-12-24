@@ -221,7 +221,7 @@ def _test_rerank(driver: Any) -> None:
         loop.close()
 
 
-def _test_model(settings: Settings, spec: ProviderSpec, model: ModelRequest, key: str | None, base_url: str | None, api_version: str | None) -> int | None:
+def _test_model(settings: Settings, tenant_id: str, spec: ProviderSpec, model: ModelRequest, key: str | None, base_url: str | None, api_version: str | None) -> int | None:
     """One tiny real call. Chat and rerank return None; embedding returns the length of the vector the provider sent back."""
     seconds = max(1, settings.llm.key_test_timeout_seconds)
     llm = dataclasses.replace(settings.llm, chat_timeout_seconds=seconds, embedding_timeout_seconds=seconds, max_retries=0)
@@ -256,10 +256,13 @@ def _test_model(settings: Settings, spec: ProviderSpec, model: ModelRequest, key
                 "6b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b406b40fb001cd401e8da0d"
                 "49570000000049454e44ae426082"
             )
-            VisionBase(spec,model.name,key,base_url,api_version,**common).describe(sample)
+            vision = VisionBase(spec, model.name, key, base_url, api_version, **common)
+            vision.workspace = tenant_id
+            vision.describe(sample)
             return None
         if model.model_type == "chat":
             driver = LiteLLMBase(spec, model.name, key, base_url, api_version, **common)
+            driver.workspace = tenant_id
             driver.chat("", [{"role": "user", "content": _TEST_PROMPT}], {"max_completion_tokens": _TEST_MAX_COMPLETION_TOKENS, "temperature": 0})
             return None
         if model.model_type == "rerank":
@@ -274,10 +277,10 @@ def _test_model(settings: Settings, spec: ProviderSpec, model: ModelRequest, key
     return dimension
 
 
-def _test_all(settings: Settings, spec: ProviderSpec, models: Sequence[ModelRequest], key: str | None, base_url: str | None, api_version: str | None) -> list[NewModel]:
+def _test_all(settings: Settings, tenant_id: str, spec: ProviderSpec, models: Sequence[ModelRequest], key: str | None, base_url: str | None, api_version: str | None) -> list[NewModel]:
     tested = []
     for model in models:
-        dimension = _test_model(settings, spec, model, key, base_url, api_version)
+        dimension = _test_model(settings, tenant_id, spec, model, key, base_url, api_version)
         tested.append(NewModel(name=model.name, model_type=model.model_type, dimension=dimension, max_tokens=lookup(spec.name, model.name).max_tokens))
     return tested
 
@@ -312,7 +315,7 @@ def save_provider(settings: Settings, req: SaveRequest, *, limiter: FixedWindowL
         _guard_address(settings, spec, base_url)
         _spend_test_ticket(settings, req.tenant_id, limiter)
         test_key = key or _stored_key(settings, req.tenant_id, spec, info, req.instance)
-        tested = _test_all(settings, spec, req.models, test_key or None, base_url, api_version)
+        tested = _test_all(settings, req.tenant_id, spec, req.models, test_key or None, base_url, api_version)
         saved = tenant_model_service.save_instance(
             settings.llm,
             req.tenant_id,
@@ -357,7 +360,7 @@ def add_models(
         _guard_address(settings, spec, stored.api_base)
         _spend_test_ticket(settings, tenant_id, limiter)
         key = _stored_key(settings, tenant_id, spec, info, instance)
-        tested = _test_all(settings, spec, models, key, stored.api_base, stored.api_version)
+        tested = _test_all(settings, tenant_id, spec, models, key, stored.api_base, stored.api_version)
         saved = tenant_model_service.add_models(settings.llm, tenant_id, spec.name, instance, tested)
     except ServiceError as refused:
         _log("add_models", tenant_id, spec.name, len(models), refused.reason)

@@ -251,7 +251,7 @@ class Base(ABC):
         self.timeout = float(timeout if timeout is not None else llm_settings.chat_timeout_seconds)
         self.trust_extra_headers = trust_extra_headers
         self.last_usage: Usage | None = None
-        self.workspace: str | None = None  # set by the caller that knows it; bounds this workspace's hostname lookups
+        self.workspace = ""  # set by the caller; bounds this workspace's hostname lookups. Drivers left unset share one limit
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(provider={self.spec.name!r}, model={self.model_name!r})"
@@ -350,14 +350,12 @@ class LiteLLMBase(Base):
             return self._check_target(validated)
         expires_at = time.monotonic() + min(_GUARD_DEADLINE_SECONDS, self.timeout)
         workspace = self.workspace
-        if workspace is not None:
-            while not _take_lookup(workspace):
-                if time.monotonic() >= expires_at:
-                    raise self._lookup_refused("workspace_limit")
-                await asyncio.sleep(0.02)
+        while not _take_lookup(workspace):
+            if time.monotonic() >= expires_at:
+                raise self._lookup_refused("workspace_limit")
+            await asyncio.sleep(0.02)
         job = _GUARD_EXECUTOR.submit(self._check_target, validated)
-        if workspace is not None:
-            job.add_done_callback(lambda _job: _give_back_lookup(workspace))
+        job.add_done_callback(lambda _job: _give_back_lookup(workspace))
         waiter = asyncio.wrap_future(job)
         try:
             done, _pending = await asyncio.wait({waiter}, timeout=max(0.0, expires_at - time.monotonic()))

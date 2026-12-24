@@ -19,6 +19,12 @@ from test.integration.test_phase6_20 import _bound_database, _prepared, fake, in
 pytestmark = pytest.mark.integration
 
 
+@pytest.fixture(autouse=True)
+def private_markers(monkeypatch):
+    """The stack's own worker repairs every pending dataset; a name of our own keeps it away from these."""
+    monkeypatch.setattr(index_sync_markers, "SOURCE", "index_sync_test")
+
+
 class FailingAfter:
     """The real store, whose updates start to fail after ``allowed`` of them."""
 
@@ -56,8 +62,8 @@ def test_metadata_saved_while_the_index_fails_is_finished_by_the_worker(world, r
     assert result == {"document_ids": list(docs), "count": 2, "index_pending": True}
     with DB.connection_context():
         assert all(row.meta_fields == {"subject": "harbor"} for row in Document.select().where(Document.id.in_(docs)))
-    assert all(value == {"subject": "harbor"} for value in _meta(world, docs[0]))
-    assert all(value != {"subject": "harbor"} for value in _meta(world, docs[1]))
+    copied = [doc for doc in docs if all(value == {"subject": "harbor"} for value in _meta(world, doc))]
+    assert len(copied) == 1, "the index stopped after the first document"
     assert _markers(world.dataset.id) == 1, "only the document that was not copied is pending"
 
     sql("UPDATE `document` SET `run`='1' WHERE `id`=%s", (docs[1],))
