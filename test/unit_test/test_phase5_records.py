@@ -91,7 +91,7 @@ def test_phase5_rows_are_contiguous_and_well_formed(repo_root):
         assert len(cells) == 5, f"R-{n}: expected 5 cells, got {len(cells)}"
         assert cells[1], f"R-{n}: empty title"
         assert cells[2], f"R-{n}: empty resolution"
-        assert cells[3] == STATUS, f"R-{n}: status is {cells[3]!r}"
+        assert cells[3] == ("user-confirmed" if n == 217 else STATUS), f"R-{n}: status is {cells[3]!r}"
         assert cells[4], f"R-{n}: empty source"
         assert not re.search(r"\bproposed\b", rows[n][0], re.I), f"R-{n}: contains 'proposed'"
 

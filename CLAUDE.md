@@ -43,7 +43,7 @@ It is for teams who need an enterprise RAG engine: knowledge-base management, do
 | shadcn/ui (Radix primitives + cva + tailwind-merge + lucide-react) | radix ^1.x–2.x, cva 0.7.1, tailwind-merge 2.6.1, lucide-react 1.7.0 | Component kit | technology-stack.md | HIGH |
 | @xyflow/react | 12.10.0 | Agent/workflow canvas | technology-stack.md, frontend-overview.md | HIGH |
 | i18next + react-i18next | 23.16.8 / 14.1.3 | i18n | technology-stack.md | HIGH |
-| react-markdown, remark-gfm, remark-math, rehype-katex, rehype-raw | 9.1.0 / 4.0.1 / 6.0.0 / 7.0.1 / 7.0.0 | Chat answer rendering, citations, LaTeX | technology-stack.md | HIGH |
+| react-markdown, remark-gfm, remark-math, rehype-katex, rehype-raw | 10.1.0 / 4.0.1 / 6.0.0 / 7.0.1 / 7.0.0 | Chat answer rendering, citations, LaTeX | technology-stack.md | HIGH |
 ### Core Technologies — Python engine (`api/`, `rag/`, `deepdoc/`, `agent/`, `common/`)
 | Technology | Version | Purpose | Why / Source | Conf. |
 |---|---|---|---|---|
@@ -116,7 +116,7 @@ It is for teams who need an enterprise RAG engine: knowledge-base management, do
 ### Supporting Libraries — Frontend
 | Library | Version | Purpose | When |
 |---|---|---|---|
-| eventsource-parser | 1.1.2 | Parse SSE over `fetch` (POST + `Authorization` header) | Chat/agent streaming. `docs/02-frontend/api-client.md` says "`fetchEventSource` or native `EventSource`"; native `EventSource` cannot send headers or POST bodies, so use fetch + this parser. |
+| eventsource-parser | 4.1.2 | Parse SSE over `fetch` (POST + `Authorization` header) | Chat/agent streaming. `docs/02-frontend/api-client.md` says "`fetchEventSource` or native `EventSource`"; native `EventSource` cannot send headers or POST bodies, so use fetch + this parser. |
 | react-hook-form + zod + @hookform/resolvers | 7.69.0 / 3.25.76 / 3.9.x | Forms + validation | All config forms. Keep zod 3 with resolvers 3. |
 | @tanstack/react-table | 8.20.x | Document/chunk tables | Dataset UI. Not installed in Phase 3: a plain table block is used (R-139). |
 | react-dropzone | 14.3.x | Upload dialog | `docs/02-frontend/document-upload-ui.md`. Not installed in Phase 3: native drag events are used (R-139). |

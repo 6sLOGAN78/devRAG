@@ -20,14 +20,23 @@ R3 WR-04 and WR-05 (paid services used without a choice) were also fixed later, 
 
 Found while testing the merged result, and fixed: figure captions accepted `<svg/onload=...>` (12118ce), and a dropped citation marker left a trailing space (47cc445).
 
-## Not fixed: known defects and limits
+## Fixed on December 25
 
-- **R3 WR-02:** a metadata, tag or PageRank change that stops partway leaves the index and MySQL out of step. The failure is reported but not repaired.
-- **R2 WR-02, WR-03:** Manual, Book, Paper and Q&A pieces carry the position of the whole section, so source highlights are too wide.
-- **R2 WR-07, remainder:** stopping a parse does not interrupt Docling, MinerU or OpenDataLoader, and their response headers are bounded per read, not in total.
-- **R1 M-02, remainder:** many slow hostnames in one workspace can delay others that use custom model URLs; they get an error after 5 s. A per-workspace limit is the next step.
-- **R4 WR-01, remainder:** page positions on summary citations have no server-side cap, so an extreme answer could still pass 32 MB.
-- **R1 L-03 to L-06**, and the Info items in R2, R3 and R4.
+- **R3 WR-02:** a metadata or PageRank change that the index did not finish is completed by the worker (R-273). A tag deletion that stops partway says so.
+- **R2 WR-02, WR-03:** Manual, Book, Paper, Laws and Q&A pieces point at their own source, not the whole section.
+- **R2 WR-07, remainder:** Docling, MinerU and OpenDataLoader requests have one total deadline and are closed on Stop (R-274).
+- **R1 M-02 and R4 WR-01, remainders:** hostname lookups are limited per workspace, and citation boxes per answer (R-274).
+- **R1 L-03 to L-06**, and the Info items of R2, R3, R4 and R5, except those listed below.
+- **Found while strengthening a test (R4 IN-08):** double-clicking Send started an answer and stopped it at once. The old test only counted requests.
+
+## Not changed: known limits
+
+- A user's Stop reaches an outside PDF service only when the current DeepDoc call returns, up to about 50 s.
+- DeepDoc's outgoing traffic is unrestricted once an operator enables cloud PDF parsing (R-275).
+- R2 IN-05 was not a defect: source gates forbid rendering raw HTML in the web app.
+- R4 IN-04: the Chinese default instruction is never shown, because new assistants start with the English one; it stays because both languages must have the same keys.
+- R5 L-1: the PATCH and PUT settings routes answer the same invalid method with different reason codes. L-4 is covered by the schema tests.
+- Phase 6 is not closed: user acceptance and the paid live-model tests are outstanding.
 
 ## Test and gate integrity (R5)
 
