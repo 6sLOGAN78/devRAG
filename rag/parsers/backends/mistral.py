@@ -72,7 +72,7 @@ def split_markdown(markdown: str, page: int, size: tuple[float, float]) -> list[
 
 def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]], selected: set[int]) -> OcrResult:
     pages = payload.get("pages")
-    if not isinstance(pages, list) or len(pages) > len(selected):
+    if not isinstance(pages, list) or len(pages) != len(selected):
         raise malformed()
     blocks: list[ParsedBlock] = []
     seen: set[int] = set()

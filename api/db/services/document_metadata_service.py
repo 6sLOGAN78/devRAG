@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import time
@@ -14,6 +15,7 @@ from pydantic import ValidationError
 from api.db.database import DB
 from api.db.models import Document, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
+from api.db.services import index_sync_markers
 from api.db.services.auth_service import Principal
 from api.db.services.document_service import authorize_upload
 from api.db.services.knowledgebase_service import _named_lock, load_visible_dataset, require_no_running_job, upload_lock_name
@@ -21,7 +23,7 @@ from api.db.services.parser_config import ParserConfig
 from api.db.services.service_errors import Kind, ServiceError
 from api.db.services.tenant_scope import can_remove_document
 from api.utils import reasons
-from common.doc_store.doc_store_base import DocStoreError, OrderByExpr, index_name
+from common.doc_store.doc_store_base import DocStoreError, index_name
 from common.settings import Settings
 from rag.utils.es_conn import get_doc_store
 
@@ -40,6 +42,8 @@ INDEX_FIELD = "meta_fields_list"  # Existing mapping stores *_list as unindexed 
 _ID = re.compile(r"[0-9a-f]{32}\Z")
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 _RESERVED = frozenset({"provenance", "source", "generation", "generated", "internal"})
+
+logger = logging.getLogger(__name__)
 
 
 def _key(value: object) -> str:
@@ -227,20 +231,33 @@ def _deadline(started: float) -> None:
         raise ServiceError(Kind.UNAVAILABLE, reasons.BUSY, "the metadata operation took too long, try again shortly")
 
 
-def _index_rows(engine: Any, tenant_id: str, dataset_id: str, doc_ids: list[str], started: float) -> list[dict[str, Any]]:
+def _check_index(engine: Any, tenant_id: str, dataset_id: str, doc_ids: list[str]) -> None:
+    """Refuse before anything is saved when the index is unavailable or the change is too large."""
     condition = {"doc_id": doc_ids, "must_not": {"removed_kwd": "Y"}}
-    name = index_name(tenant_id)
-    total = engine.search([], [], condition, [], None, 0, 0, name, [dataset_id]).total
-    if total > MAX_INDEX_ROWS:
+    if engine.search([], [], condition, [], None, 0, 0, index_name(tenant_id), [dataset_id]).total > MAX_INDEX_ROWS:
         raise ServiceError(Kind.CONFLICT, reasons.FIELDS_INVALID, "too many indexed chunks for this metadata operation")
-    rows: list[dict[str, Any]] = []
-    for offset in range(0, total, 500):
-        _deadline(started)
-        result = engine.search(["id", "doc_id", "task_id"], [], condition, [], OrderByExpr().asc("id"), offset, 500, name, [dataset_id])
-        if result.total != total or len(rows) + len(result.hits) > MAX_INDEX_ROWS:
-            raise _unavailable()
-        rows.extend(result.hits)
-    return rows
+
+
+def write_index_metadata(engine: Any, tenant_id: str, dataset_id: str, document_id: str, stored: dict[str, Any]) -> bool:
+    """Copy one document's saved metadata to all its chunks; False when some chunk was not updated."""
+    encoded = json.dumps(stored, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return bool(engine.update({"doc_id": [document_id]}, {INDEX_FIELD: encoded}, index_name(tenant_id), dataset_id))
+
+
+def _copy_to_index(engine: Any, tenant_id: str, dataset_id: str, changed: dict[str, dict[str, Any]], started: float) -> bool:
+    """Copy saved metadata to the index. What is not copied keeps its note, and the worker finishes it (R-273)."""
+    for document_id, stored in changed.items():
+        if time.monotonic() - started > DEADLINE_SECONDS:
+            return False
+        try:
+            if not write_index_metadata(engine, tenant_id, dataset_id, document_id, stored):
+                return False
+        except DocStoreError as exc:
+            logger.warning("metadata saved, index copy pending dataset=%s error=%s", dataset_id, type(exc).__name__)
+            return False
+        with DB.connection_context():
+            index_sync_markers.clear_documents([document_id])
+    return True
 
 
 def batch_edit_metadata(
@@ -285,19 +302,9 @@ def batch_edit_metadata(
             raise _invalid("stored metadata is invalid") from None
         engine = doc_store if doc_store is not None else get_doc_store(settings)
         try:
-            rows = _index_rows(engine, visible.scope.tenant_id, dataset_id, ids, started)
-            for row in rows:
-                _deadline(started)
-                doc_id = row.get("doc_id")
-                if doc_id not in changed or not isinstance(row.get("id"), str):
-                    raise _unavailable()
-                encoded = json.dumps(changed[doc_id], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-                condition = {"id": [row["id"]], "doc_id": [doc_id], "task_id": [row.get("task_id", "")]}
-                if not engine.update(condition, {INDEX_FIELD: encoded}, index_name(visible.scope.tenant_id), dataset_id):
-                    raise _unavailable()
-        except (DocStoreError, TypeError, ValueError, KeyError):
+            _check_index(engine, visible.scope.tenant_id, dataset_id, ids)
+        except DocStoreError:
             raise _unavailable() from None
-        _deadline(started)
         with DB.connection_context(), DB.atomic():
             current = list(Document.select(Document.id, Document.run).where((Document.kb_id == dataset_id) & Document.id.in_(ids)))
             if len(current) != len(ids):
@@ -308,8 +315,10 @@ def batch_edit_metadata(
             for doc_id in ids:
                 if Document.update(meta_fields=changed[doc_id], update_time=stamp, update_date=timestamp_to_date(stamp)).where((Document.id == doc_id) & (Document.kb_id == dataset_id)).execute() != 1:
                     raise ServiceError(Kind.CONFLICT, reasons.FIELDS_INVALID, "a selected document changed while metadata was saved")
+            index_sync_markers.mark_documents(dataset_id, ids)
+        copied = _copy_to_index(engine, visible.scope.tenant_id, dataset_id, changed, started)
     load_visible_dataset(principal, dataset_id)
-    return {"document_ids": ids, "count": len(ids)}
+    return {"document_ids": ids, "count": len(ids), **({} if copied else {"index_pending": True})}
 
 
 def get_flattened_metadata(principal: Principal, dataset_ids: object, *, page: int = 1) -> dict[str, Any]:

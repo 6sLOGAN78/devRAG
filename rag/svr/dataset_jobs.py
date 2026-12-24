@@ -7,9 +7,9 @@ import math
 from dataclasses import replace
 
 from api.db.database import DB, transaction
-from api.db.models import DatasetJob, Document, Task
+from api.db.models import DatasetJob, Document, Knowledgebase, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
-from api.db.services import dataset_job_service, document_metadata_service, task_service, tenant_model_service
+from api.db.services import dataset_job_service, document_metadata_service, index_sync_markers, task_service, tenant_model_service
 from api.db.services import knowledgebase_service as datasets
 from api.db.services.knowledgebase_service import embedding_dimensions
 from api.db.services.task_service import TaskContext
@@ -69,6 +69,7 @@ def _publish_metadata(child: dataset_job_service.DatasetChild, values: dict) -> 
             raise TaskFailure("embed", "file_too_large")
         now = current_timestamp_ms()
         Document.update(meta_fields=candidate, update_time=now, update_date=timestamp_to_date(now)).where(Document.id == child.doc_id).execute()
+        index_sync_markers.mark_documents(child.dataset_id, [child.doc_id])
     return candidate
 
 
@@ -137,10 +138,18 @@ def run_refresh(child: dataset_job_service.DatasetChild, control: TaskControl, d
     if metadata is not None:
         _current(child, control)
         stored = _publish_metadata(child, metadata)
-        if not store.update({"doc_id": child.doc_id}, {document_metadata_service.INDEX_FIELD: json.dumps(stored, ensure_ascii=False, sort_keys=True, separators=(",", ":"))}, name, child.dataset_id):
+        if not document_metadata_service.write_index_metadata(store, child.tenant_id, child.dataset_id, child.doc_id, stored):
             raise TaskFailure("index", "index_unavailable")
+        with DB.connection_context():
+            index_sync_markers.clear_documents([child.doc_id])
     deps.embedder.forget(child.task_id)
     return PipelineResult(tuple(row["id"] for row in rows), len(rows), 0, 0, 0)
+
+
+def _dataset_pagerank(child: dataset_job_service.DatasetChild) -> int:
+    """The rank summaries inherit; a PageRank change waits for this job, so it cannot move before publication (audit R3 IN-03)."""
+    with DB.connection_context():
+        return int(Knowledgebase.select(Knowledgebase.pagerank).where(Knowledgebase.id == child.dataset_id).scalar() or 0)
 
 
 def _earlier_raptor_jobs(child: dataset_job_service.DatasetChild) -> list[str]:
@@ -214,10 +223,11 @@ def run_raptor(child: dataset_job_service.DatasetChild, control: TaskControl, de
     _current(child, control)
     if not summaries:
         raise TaskFailure("embed", "no_readable_text")
+    pagerank = _dataset_pagerank(child)
     rows = []
     for summary in summaries:
         row = manual_row(summary.text, doc_id=child.doc_id, kb_id=child.dataset_id, doc_name=ctx.doc_name,
-                         vector=list(summary.vector), enabled=True, token_num=count_tokens(summary.text))
+                         vector=list(summary.vector), enabled=True, token_num=count_tokens(summary.text), pagerank=pagerank)
         row.update(id=summary.chunk_id, task_id=child.task_id, origin_kwd="raptor",
                    raptor_job_id_kwd=child.job_id, raptor_generation_kwd=child.job_digest,
                    raptor_level_int=summary.level, raptor_child_ids_kwd=list(summary.child_ids),

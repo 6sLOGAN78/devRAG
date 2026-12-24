@@ -30,10 +30,11 @@ def _is_heading(paragraph: Paragraph) -> bool:
 def _extract(source: SourceFile, report: ParseReport, settings: Settings | None = None) -> list[ParsedBlock]:
     document = docx.Document(str(source.path))
     body = document.element.body
+    main_part = str(document.part.partname)  # legal packages may name their main part differently
     blocks: list[ParsedBlock] = []
     with OOXMLImages(source.path, settings) as images:
         for child in body.iterchildren():
-            assets = images.for_element(child, "word/document.xml")
+            assets = images.for_element(child, main_part)
             if child.tag == f"{_W}p":
                 paragraph = Paragraph(child, document)
                 text = paragraph.text.strip()

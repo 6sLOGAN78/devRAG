@@ -192,8 +192,10 @@ def _insert_model(tenant_id: str, provider: str, provider_id: str, instance_id: 
     if existing is not None:
         if existing.instance_id != instance_id:
             raise _conflict()
+        legacy=TenantLLM.get_or_none((TenantLLM.tenant_id==tenant_id)&(TenantLLM.llm_factory==provider)&(TenantLLM.llm_name==model.name))
+        if legacy is None:
+            raise _conflict()
         TenantModel.update(model_type=existing.model_type | TYPE_BITS[model.model_type],**_stamp()).where(TenantModel.id==existing.id).execute()
-        legacy=TenantLLM.get((TenantLLM.tenant_id==tenant_id)&(TenantLLM.llm_factory==provider)&(TenantLLM.llm_name==model.name))
         TenantLLM.update(model_type=legacy_union(legacy.model_type,model.model_type),**_stamp()).where(TenantLLM.id==legacy.id).execute()
         return
     TenantModel.create(

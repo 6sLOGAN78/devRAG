@@ -41,7 +41,7 @@ from api.apps.permissions_gen import allowed
 from api.db.database import DB, DatabaseLock, LockError, LockTimeoutError, transaction
 from api.db.models import Connector2Kb, DatasetAlteration, DatasetJob, Document, DocumentAsset, Knowledgebase, PipelineOperationLog, SyncLogs, Task
 from api.db.models.base import current_timestamp_ms, timestamp_to_date
-from api.db.services import file_service, tenant_model_service
+from api.db.services import file_service, index_sync_markers, tenant_model_service
 from api.db.services.auth_service import Principal
 from api.db.services.dialog_datasets import paired_with_other_model
 from api.db.services.parser_config import MAX_PARSER_CONFIG, require_buildable, validate_parser_config  # noqa: F401  (MAX_PARSER_CONFIG is re-exported)
@@ -432,6 +432,11 @@ def _require_manage(visible: VisibleDataset, user_id: str) -> None:
         raise _forbidden()
 
 
+def write_index_pagerank(store: Any, tenant_id: str, dataset_id: str, pagerank: int) -> bool:
+    """Copy the dataset's saved PageRank to all its chunks; False when some chunk was not updated."""
+    return bool(store.update({"kb_id": [dataset_id]}, {"pagerank_fea": pagerank or None}, index_name(tenant_id), dataset_id))
+
+
 def require_no_running_job(dataset_id: str, message: str) -> None:
     """409 ``already_running`` while a dataset job rewrites this dataset's chunks; call inside a connection scope (audit R3 WR-01)."""
     if DatasetJob.select(DatasetJob.id).where((DatasetJob.kb_id == dataset_id) & (DatasetJob.status == "running")).exists():
@@ -539,11 +544,9 @@ def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, ch
                     raise ServiceError(Kind.CONFLICT, reasons.PARSE_RUNNING, "wait for parsing to finish before changing PageRank")
                 require_no_running_job(dataset.id, "wait for the dataset job to finish before changing PageRank")
                 try:
-                    done = store.update({"kb_id": [dataset.id]}, {"pagerank_fea": pagerank or None}, index_name(tenant_id), dataset.id)
+                    store.stats({"kb_id": [dataset.id]}, index_name(tenant_id), dataset.id)  # refuse before saving when the index is down
                 except DocStoreError:
-                    done = False
-                if not done:
-                    raise ServiceError(Kind.UNAVAILABLE, reasons.INDEX_UNAVAILABLE, "the search index is not available, try again shortly")
+                    raise ServiceError(Kind.UNAVAILABLE, reasons.INDEX_UNAVAILABLE, "the search index is not available, try again shortly") from None
                 values["pagerank"] = pagerank
             now = current_timestamp_ms()
             with transaction():
@@ -551,6 +554,17 @@ def update_dataset(settings: Settings, visible: VisibleDataset, user_id: str, ch
                     Knowledgebase.select(Knowledgebase.id).where(Knowledgebase.id == dataset.id).for_update().first()
                     _require_same_model_in_assistants(tenant_id, dataset.id, values["embd_id"])
                 Knowledgebase.update(update_time=now, update_date=timestamp_to_date(now), **values).where(Knowledgebase.id == dataset.id).execute()
+                if rank_changed:
+                    index_sync_markers.mark_pagerank(dataset.id)
+            if rank_changed and store is not None:
+                try:
+                    copied = write_index_pagerank(store, tenant_id, dataset.id, pagerank)
+                except DocStoreError:
+                    copied = False
+                if copied:
+                    index_sync_markers.clear_pagerank(dataset.id)
+                else:
+                    logger.warning("PageRank saved, index copy pending dataset=%s", dataset.id)  # the worker finishes it (R-273)
             record = _record(Knowledgebase.get_by_id(dataset.id))
     logger.info("dataset updated tenant=%s dataset=%s fields=%s", tenant_id, dataset.id, ",".join(sorted(changes)))
     return record

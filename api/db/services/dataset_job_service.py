@@ -118,7 +118,7 @@ def start_job(settings: Settings, principal: Principal, dataset_id: str, job_typ
         jobs.ping()
     except QueueUnavailable:
         raise ServiceError(Kind.UNAVAILABLE, reasons.QUEUE_UNAVAILABLE, "the task queue is unavailable") from None
-    reconcile_running_jobs()
+    reconcile_running_jobs(dataset_id=dataset_id)  # only this dataset; the worker reconciles all of them every minute
     with DB.connection_context(), transaction():
         kb = Knowledgebase.select().where((Knowledgebase.id == dataset_id) & (Knowledgebase.tenant_id == visible.scope.tenant_id) & (Knowledgebase.status == "1")).for_update().first()
         if kb is None:
@@ -290,10 +290,13 @@ def pending_children(limit: int = 64) -> list[tuple[str, str]]:
         return [(row.id, row.digest or "") for row in rows]
 
 
-def reconcile_running_jobs(limit: int = 20) -> None:
-    """Close orphaned or stale generations after document/dataset changes or a worker outage."""
+def reconcile_running_jobs(limit: int = 20, *, dataset_id: str | None = None) -> None:
+    """Close orphaned or stale generations after document/dataset changes or a worker outage, optionally of one dataset."""
     with DB.connection_context():
-        rows = list(DatasetJob.select(DatasetJob.id, DatasetJob.total).where(DatasetJob.status == "running").order_by(DatasetJob.create_time).limit(limit))
+        query = DatasetJob.select(DatasetJob.id, DatasetJob.total).where(DatasetJob.status == "running")
+        if dataset_id is not None:
+            query = query.where(DatasetJob.kb_id == dataset_id)
+        rows = list(query.order_by(DatasetJob.create_time).limit(limit))
     for job in rows:
         with DB.connection_context():
             tasks = list(Task.select(Task.id, Task.progress).where((Task.doc_id == job.id) & (Task.task_type.in_(JOB_TASK_TYPES))))

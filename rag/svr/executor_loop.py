@@ -20,7 +20,7 @@ from enum import Enum
 
 import valkey
 
-from api.db.services import dataset_job_service, task_service
+from api.db.services import dataset_job_service, index_sync_service, task_service
 from api.db.services.service_errors import ServiceError
 from api.db.services.task_service import TaskContext
 from api.db.services.totals_service import settle_totals
@@ -242,6 +242,7 @@ class Executor:
                 if now >= next_dataset_reconcile:
                     next_dataset_reconcile = now + 60.0
                     dataset_job_service.reconcile_running_jobs()
+                    index_sync_service.repair_pending(self.deps.doc_store)
                     for task_id, digest in dataset_job_service.pending_children():
                         self.queue.enqueue(task_id, digest, 0)
                 for message in self.queue.read(self.name, count=1, block_ms=READ_BLOCK_MS):

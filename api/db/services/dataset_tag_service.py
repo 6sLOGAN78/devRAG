@@ -128,6 +128,7 @@ def delete_tags(settings,principal,dataset_id,labels,*,doc_store=None):
             raise ServiceError(Kind.CONFLICT,reasons.PARSE_RUNNING,"wait for parsing to finish before deleting tags")
         deleted=set()
         count=0
+        complete=True
         try:
             rows=_inventory(engine,visible,MAX_ROWS,started,include_disabled=True)
             for row in rows:
@@ -143,6 +144,8 @@ def delete_tags(settings,principal,dataset_id,labels,*,doc_store=None):
                     raise _unavailable()
                 deleted.update(removed)
                 count+=1
-        except (DocStoreError,ValueError,TypeError,KeyError):
-            raise _unavailable() from None
-    return {"deleted":sorted(deleted),"count":count}
+        except (DocStoreError,ValueError,TypeError,KeyError,ServiceError) as exc:
+            if not count:
+                raise exc if isinstance(exc,ServiceError) else _unavailable() from None
+            complete=False  # Tags live only in the index: say what was removed, and the same request removes the rest (R-273).
+    return {"deleted":sorted(deleted),"count":count,**({} if complete else {"complete":False})}

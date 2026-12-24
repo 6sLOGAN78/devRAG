@@ -23,7 +23,7 @@ from rag.llm.ocr_model import MAX_RESULT_BYTES, OcrBase, OcrResult, loads, malfo
 from rag.parsers.backend_registry import BackendUnavailable, page_box
 from rag.parsers.types import ParsedBlock
 
-_JOB_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_JOB_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _PX_TOLERANCE = 2.0  # points a scaled box may overshoot the page before it is refused
 
 # label -> (block kind, layout label, heading level, keeps text)
@@ -169,7 +169,7 @@ class PaddleOcr(OcrBase):
         )
         data = submitted.get("data")
         job = data.get("jobId") if isinstance(data, dict) else None
-        if not isinstance(job, str) or not _JOB_ID.match(job):
+        if not isinstance(job, str) or not _JOB_ID.fullmatch(job):
             raise malformed()
         status_url = f"{self.api_base}/api/v2/ocr/jobs/{quote(job, safe='')}"  # built here: a provider cannot pick the next address
         while True:

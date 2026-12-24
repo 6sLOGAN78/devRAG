@@ -26,6 +26,7 @@ class MetadataEditBody(BaseModel):
 class EditedMetadata(BaseModel):
     document_ids: list[str]
     count: int
+    index_pending: bool | None = None  # present when the index copy is finished in the background (R-273)
 
 
 class EditedMetadataEnvelope(BaseModel):

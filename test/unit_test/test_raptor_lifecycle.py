@@ -93,6 +93,7 @@ def raptor(monkeypatch):
     monkeypatch.setattr(dataset_jobs, "build_hierarchy", lambda *_a, **_k: [SUMMARY])
     monkeypatch.setattr(dataset_jobs.datasets, "_named_lock", lambda *_a: nullcontext())
     monkeypatch.setattr(dataset_jobs, "_earlier_raptor_jobs", lambda _child: [EARLIER], raising=False)
+    monkeypatch.setattr(dataset_jobs, "_dataset_pagerank", lambda _child: 7)
     monkeypatch.setattr(dataset_artifact_service, "persist_raptor_artifact", persist)
 
     def run(store):
@@ -110,6 +111,7 @@ def test_a_published_generation_removes_earlier_generations(raptor):
     run, _ = raptor
     store = Store()
     assert run(store).chunk_ids == (SUMMARY.chunk_id,)
+    assert [row["pagerank_fea"] for row in store.inserted] == [7], "summaries rank with their dataset (audit R3 IN-03)"
     assert {"origin_kwd": "raptor", "raptor_job_id_kwd": [EARLIER]} in store.deleted
     assert not _removed_new_rows(store)
 

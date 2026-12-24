@@ -37,6 +37,7 @@ class DeleteTagsBody(BaseModel):
 class DeletedTags(BaseModel):
     deleted: list[str]
     count: int
+    complete: bool | None = None  # false when some chunks still carry the tags; repeat the request (R-273)
 
 
 class DeletedTagsEnvelope(BaseModel):
