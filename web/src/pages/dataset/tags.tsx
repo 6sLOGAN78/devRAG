@@ -59,9 +59,11 @@ export function DatasetTags({dataset}:{dataset:DatasetDetailView}){
     if(inFlight.current||!selected.length||!isCurrent())return;
     inFlight.current=true;setBusy(true);setError(null);
     try{
-      await deleteDatasetTags(dataset.id,selected);
+      const {complete}=await deleteDatasetTags(dataset.id,selected);
       await queryClient.invalidateQueries({queryKey:["ws",tenant,"dataset-tags"]});
-      if(isCurrent()){setSelected([]);setConfirm(false);notifySuccess(t("datasets.tags.deleted"));}
+      if(!isCurrent())return;
+      if(!complete){setError(t("datasets.tags.partial"));return;}
+      setSelected([]);setConfirm(false);notifySuccess(t("datasets.tags.deleted"));
     }catch(value){if(isCurrent())setError(failure(value));}
     finally{inFlight.current=false;if(isCurrent())setBusy(false);}
   }

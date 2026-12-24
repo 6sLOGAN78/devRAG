@@ -140,6 +140,7 @@
     "chunking": {
       "sizeRange": "请输入 1 到 8192 之间的整数。",
       "keywordRange": "请输入 0 到 32 之间的整数。",
+      "imageModel": "请选择此工作区中的视觉模型。",
       "questionRange": "请输入 0 到 16 之间的整数。",
       "delimitersRequired": "请至少输入一个分隔符。",
       "delimitersMax": "最多使用 64 个字符。",

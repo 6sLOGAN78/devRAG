@@ -7,8 +7,9 @@ export interface MetadataField { name: string; type: string; total: number; valu
 export interface MetadataPage { fields: MetadataField[]; page: number; hasMore: boolean }
 export interface MetadataConfig { enabled: boolean; schema: { name: string; type: string; required: boolean }[]; modelId: string }
 
-export async function editDocumentMetadata(datasetId: string, documentIds: string[], metadata: Record<string, MetadataValue>, mode: "merge" | "replace" = "merge"): Promise<void> {
-  await request({url: `${datasetPath(datasetId)}/documents/metadatas`, method: "PATCH", data: {document_ids: documentIds, metadata, mode}, timeout: 65000}, {silent: true});
+export async function editDocumentMetadata(datasetId: string, documentIds: string[], metadata: Record<string, MetadataValue>, mode: "merge" | "replace" = "merge"): Promise<{ indexPending: boolean }> {
+  const raw = asRecord(await request<unknown>({url: `${datasetPath(datasetId)}/documents/metadatas`, method: "PATCH", data: {document_ids: documentIds, metadata, mode}, timeout: 65000}, {silent: true}));
+  return { indexPending: raw.index_pending === true };
 }
 
 export async function listFlattenedMetadata(datasetIds: string[], signal?: AbortSignal, page = 1): Promise<MetadataPage> {

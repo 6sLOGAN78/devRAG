@@ -63,7 +63,7 @@ describe("streaming conversation", () => {
   });
   it("shows Thinking for plain chat", async () => { await open(streamOf([], { hold: true })); send(); await waitUntil(() => screen.queryByTestId("message-generating")); expect(screen.getByTestId("message-generating")).toHaveTextContent("Thinking"); });
   it("keeps the textarea readOnly and focused while streaming", async () => { await open(held()); send(); await readyText("Partial"); expect(screen.getByTestId("chat-input")).toHaveAttribute("readonly"); expect(screen.getByTestId("chat-input")).not.toBeDisabled(); expect(screen.getByTestId("chat-input")).toHaveFocus(); });
-  it("sends once for a repeated click", async () => { const peer = held(); await open(peer); const button = screen.getByTestId("chat-send"); send(); fireEvent.click(button); await waitUntil(() => peer.calls.length === 1); expect(peer.calls).toHaveLength(1); });
+  it("sends once for a double click, and does not stop the answer it started", async () => { const peer = held(); await open(peer); const button = screen.getByTestId("chat-send"); send(); fireEvent.click(button, { detail: 2 }); await readyText("Partial"); expect(peer.calls).toHaveLength(1); expect(screen.getAllByTestId("message-user")).toHaveLength(1); });
   it("aborts and clears the local turn when New chat is selected", async () => {
     const peer = held(); await open(peer); send(); await readyText("Partial"); fireEvent.click(screen.getByTestId("rail-chat-new")); await waitUntil(() => peer.calls[0]?.init?.signal?.aborted); expect(screen.queryByTestId("message-assistant")).toBeNull();
   });

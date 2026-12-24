@@ -140,6 +140,7 @@
     "chunking": {
       "sizeRange": "Enter a whole number from 1 to 8192.",
       "keywordRange": "Enter a whole number from 0 to 32.",
+      "imageModel": "Choose a vision model from this workspace.",
       "questionRange": "Enter a whole number from 0 to 16.",
       "delimitersRequired": "Enter at least one delimiter.",
       "delimitersMax": "Use 64 characters or fewer.",

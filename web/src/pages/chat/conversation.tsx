@@ -79,7 +79,7 @@ export function Conversation({ assistant, sessionId, session, loading, error, on
     <SourceDrawer source={source} open={selectedSource !== null && source !== null} onOpenChange={(open) => { if (!open) setSelectedSource(null); }} onCloseAutoFocus={(event) => {
       event.preventDefault(); const trigger = sourceTrigger.current;
       if (trigger?.element.isConnected) trigger.element.focus();
-      else if (trigger && selectedSource) root.current?.querySelector<HTMLElement>(`[data-message-id="${selectedSource.messageId}"] [data-testid="${trigger.kind}"][data-cite-index="${selectedSource.index}"]`)?.focus();
+      else if (trigger && selectedSource) root.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(selectedSource.messageId)}"] [data-testid="${trigger.kind}"][data-cite-index="${selectedSource.index}"]`)?.focus();
     }} />
   </div>;
 }

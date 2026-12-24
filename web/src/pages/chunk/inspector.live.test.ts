@@ -89,6 +89,8 @@ describe("live chunk inspector (UI-16, UI-17)", () => {
     await user.click(within(cards()[0]).getByTestId("chunk-select"));
     const boxes = await screen.findAllByTestId("preview-box");
     const imageWrapper = screen.getByTestId("preview-image").parentElement;
+    // Layout analysis gives a chunk one rectangle per source block it joins, so there may be several, but none twice.
+    expect(new Set(boxes.map((box) => [box.style.left, box.style.top, box.style.width, box.style.height].join())).size).toBe(boxes.length);
     for (const box of boxes) {
       const left = percentOf(box.style.left);
       const top = percentOf(box.style.top);

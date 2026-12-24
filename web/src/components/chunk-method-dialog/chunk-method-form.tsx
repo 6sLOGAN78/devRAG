@@ -85,6 +85,9 @@ function changesOf(settings: ChunkSettings, method: string, values: { chunkSize:
   return changes;
 }
 
+/** Methods that never read a Word or PowerPoint file, so a dataset default has no figures to describe. */
+const WITHOUT_OFFICE_FILES: ReadonlySet<string> = new Set(["qa", "audio", "email", "picture"]);
+
 const FIELD_NAMES = ["chunkSize", "delimiters", "overlap", "pageRanges", "layoutRecognize", "autoKeywords", "autoQuestions", "imageModel", "officeImageModel", "ocrModel", "pictureOcrOnly", "asrModel", "audioLanguage", "resumeModel", "resumeUseModel"] as const satisfies readonly ParseConfigField[];
 
 /**
@@ -135,6 +138,10 @@ export function ChunkMethodForm({ target, settings, pendingRef, onClose }: Chunk
   const changes = parsed.success ? changesOf(settings, parsed.data.method, parsed.data) : {};
   const changed = Object.keys(changes).length > 0;
   const canSave = parsed.success && isImplemented(parsed.data.method) && changed;
+  // A stored model stays visible, so it can be cleared after the method changed.
+  const officeFigures = target.mode === SETTINGS_MODES.dataset
+    ? !WITHOUT_OFFICE_FILES.has(values.method) || (settings.officeImageModel ?? "") !== ""
+    : /\.(docx|pptx)$/i.test(target.name);
   const parsedBefore = target.mode === SETTINGS_MODES.document && (settings.chunkCount > 0 || settings.run !== "0");
 
   function clearAnswers(field?: ParseConfigField): void {
@@ -158,6 +165,7 @@ export function ChunkMethodForm({ target, settings, pendingRef, onClose }: Chunk
     if (field === "autoKeywords") return t("errors.chunking.keywordRange");
     if (field === "autoQuestions") return t("errors.chunking.questionRange");
     if (field === "overlap") return t("errors.chunking.overlapRange");
+    if (field === "imageModel" || field === "officeImageModel") return t("errors.chunking.imageModel");
     return [...fromEscaped(form.getValues("delimiters"))].length === 0 ? t("errors.chunking.delimitersRequired") : t("errors.chunking.delimitersMax");
   }
 
@@ -255,7 +263,7 @@ export function ChunkMethodForm({ target, settings, pendingRef, onClose }: Chunk
             </FormItem>
           )}
         />
-        <ParseConfiguration control={form.control} officeFigures={target.mode === SETTINGS_MODES.dataset || /\.(docx|pptx)$/i.test(target.name)} availableBackends={pdfBackends.data ?? []} ocrModels={ocrModels.data ?? []} tag={form.watch("method") === "tag"} resume={form.watch("method") === "resume"} wholeDocument={form.watch("method") === "one"} questionAnswer={form.watch("method") === "qa"} book={form.watch("method") === "book"} paper={form.watch("method") === "paper"} laws={form.watch("method") === "laws"} presentation={form.watch("method") === "presentation"} table={form.watch("method") === "table"} email={form.watch("method") === "email"} audio={form.watch("method") === "audio"} picture={form.watch("method") === "picture"} disabled={busy} answers={answers} onEdit={(field) => clearAnswers(FIELD_NAMES.find((name) => name === field))} />
+        <ParseConfiguration control={form.control} officeFigures={officeFigures} availableBackends={pdfBackends.data ?? []} ocrModels={ocrModels.data ?? []} tag={form.watch("method") === "tag"} resume={form.watch("method") === "resume"} wholeDocument={form.watch("method") === "one"} questionAnswer={form.watch("method") === "qa"} book={form.watch("method") === "book"} paper={form.watch("method") === "paper"} laws={form.watch("method") === "laws"} presentation={form.watch("method") === "presentation"} table={form.watch("method") === "table"} email={form.watch("method") === "email"} audio={form.watch("method") === "audio"} picture={form.watch("method") === "picture"} disabled={busy} answers={answers} onEdit={(field) => clearAnswers(FIELD_NAMES.find((name) => name === field))} />
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="ghost">

@@ -3,6 +3,8 @@ import {useUserStore} from "@/stores/user-store";
 export interface TagRow {tag:string;weight:number;count:number}
 const state=(server:DatasetServer)=>server.areaState<Record<string,TagRow[]>>("tags",()=>({}));
 export function setTags(server:DatasetServer,id:string,rows:TagRow[]){state(server)[id]=rows;}
+/** The next deletions answer as if the index stopped partway. */
+export function setPartialTagDeletion(server:DatasetServer){server.areaState("tags-partial",()=>({on:false})).on=true;}
 export const handle:AreaHandler=({server,config,method,url,ok})=>{
   if(url==="/api/v1/datasets"&&method==="GET"){
     const tenant=String(config.params?.tenant_id??"");
@@ -23,6 +25,7 @@ export const handle:AreaHandler=({server,config,method,url,ok})=>{
   const id=match[1]!;
   if(method==="GET"){const rows=state(server)[id]??[];return ok({items:rows,total:rows.length});}
   if(method==="DELETE"){
+    if(server.areaState("tags-partial",()=>({on:false})).on)return ok({deleted:JSON.parse(String(config.data)).tags,count:1,complete:false});
     const tags=JSON.parse(String(config.data)).tags as string[];
     const before=state(server)[id]??[];
     state(server)[id]=before.filter(row=>!tags.includes(row.tag));

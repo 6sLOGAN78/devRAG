@@ -8,7 +8,7 @@ import {getDataset} from "@/services/dataset-service";
 import {registerQueryClient} from "@/services/http";
 import {DATASET_ID,datasetRow} from "@/test/dataset-server";
 import {OWNER,actAs,server,useFilesServer} from "@/test/files-harness";
-import {setTags} from "@/test/server-areas/tags";
+import {setPartialTagDeletion,setTags} from "@/test/server-areas/tags";
 import {useWorkspaceStore} from "@/stores/workspace-store";
 useFilesServer();
 
@@ -36,6 +36,18 @@ it("loads tags only on opening and deletes only an explicit confirmed selection"
   await waitFor(()=>expect(server.callsTo("DELETE",`/api/v1/datasets/${DATASET_ID}/tags`)).toHaveLength(1));
   await waitFor(()=>expect(screen.getByTestId("dataset-tags-empty")).toBeInTheDocument());
   expect(JSON.parse(String(server.callsTo("DELETE",`/api/v1/datasets/${DATASET_ID}/tags`)[0]?.data))).toEqual({tags:["lighthouse"]});
+});
+
+it("keeps the selection and says so when only some tags were removed",async()=>{
+  setTags(server,DATASET_ID,[{tag:"lighthouse",weight:.6,count:2}]);
+  setPartialTagDeletion(server);
+  const user=await mount();
+  await user.click(await screen.findByTestId("dataset-tags-open"));
+  await user.click(await screen.findByRole("checkbox",{name:"lighthouse"}));
+  await user.click(screen.getByTestId("tags-delete-selected"));
+  await user.click(within(await screen.findByTestId("tags-delete-confirm")).getByTestId("tags-delete-confirm-submit"));
+  await waitFor(()=>expect(screen.getAllByText("Some chunks still have these tags. Delete them again to finish.").length).toBeGreaterThan(0));
+  expect(screen.getByTestId("tags-delete-confirm-submit")).toBeEnabled();
 });
 
 it("saves an integer PageRank and aggregates only explicitly selected datasets",async()=>{

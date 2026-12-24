@@ -19,6 +19,7 @@ export async function listDatasetTags(id:string,signal?:AbortSignal):Promise<Tag
 export async function aggregateDatasetTags(ids:string[],signal?:AbortSignal):Promise<TagPage>{
   return page(await request<unknown>({url:`${datasetsPath}/tags/aggregation`,method:"GET",params:{dataset_ids:ids.join(",")},signal,timeout:65000},{silent:true}));
 }
-export async function deleteDatasetTags(id:string,tags:string[]):Promise<void>{
-  await request({url:`${datasetPath(id)}/tags`,method:"DELETE",data:{tags},timeout:65000},{silent:true});
+export async function deleteDatasetTags(id:string,tags:string[]):Promise<{complete:boolean}>{
+  const raw=asRecord(await request<unknown>({url:`${datasetPath(id)}/tags`,method:"DELETE",data:{tags},timeout:65000},{silent:true}));
+  return {complete:raw.complete!==false};
 }

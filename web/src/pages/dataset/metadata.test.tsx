@@ -1,8 +1,10 @@
 import {act,screen,waitFor,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {expect,it} from "vitest";
+import {expect,it,vi} from "vitest";
+import * as notify from "@/services/notify";
 import {DATASET_ID,documentRow,membershipRow,storedMemberships} from "@/test/dataset-server";
 import {OWNER,renderTable,rowOf,server,useFilesServer} from "@/test/files-harness";
+import {setIndexPending} from "@/test/server-areas/metadata";
 import {useWorkspaceStore} from "@/stores/workspace-store";
 
 useFilesServer();
@@ -28,6 +30,23 @@ it("opens metadata only on request and merges a selected document field without 
   expect(JSON.parse(String(server.callsTo("PATCH",editUrl)[0]?.data))).toEqual({document_ids:[server.documents[DATASET_ID]![0]!.id],metadata:{offset_units:73},mode:"merge"});
   await waitFor(()=>expect(server.documents[DATASET_ID]![0]!.metadata).toEqual({subject:"lighthouse",height_metres:52,offset_units:73}));
   await waitFor(()=>expect(screen.getByText("offset_units")).toBeInTheDocument());
+});
+
+it("says when search results follow later because the index copy is still pending",async()=>{
+  server.documents[DATASET_ID]=[documentRow(1)];
+  setIndexPending(server);
+  const shown=vi.spyOn(notify,"notifySuccess");
+  renderTable();
+  const user=userEvent.setup();
+  await screen.findByTestId("documents-table");
+  await user.click(within(rowOf(1)).getByTestId("document-select"));
+  await user.click(screen.getByTestId("selection-metadata"));
+  const editor=await screen.findByTestId("metadata-editor");
+  await user.type(within(editor).getByLabelText("Field name"),"subject");
+  await user.type(within(editor).getByLabelText("Value"),"harbor");
+  await user.click(within(editor).getByTestId("metadata-save"));
+  await waitFor(()=>expect(shown).toHaveBeenCalledWith("Metadata saved. Search results will show it within a few minutes."));
+  shown.mockRestore();
 });
 
 it("blocks invalid keys before a request and hides held old workspace metadata",async()=>{

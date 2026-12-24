@@ -277,6 +277,16 @@ describe("Chunking method dialog, document mode (UI-13, UI-14)", () => {
     expect(within(dialog).queryByTestId("chunk-method-error")).toBeNull();
   });
 
+  it("places a refused caption model under its own field", async () => {
+    server.documents[DATASET_ID] = [documentRow(1, { name: "report.docx" })];
+    const { dialog, user } = await openFirst();
+    refuseNextSettings(server, { status: 400, reason: "parser_config_invalid", field: "office_image_model" });
+    await replace(user, within(dialog).getByTestId("field-chunk-size"), "300");
+    await user.click(within(dialog).getByTestId("chunk-method-submit"));
+    expect(await within(dialog).findByText("Choose a vision model from this workspace.")).toBeInTheDocument();
+    expect(within(dialog).queryByTestId("chunk-method-error")).toBeNull();
+  });
+
   it.each([
     ["chunk_token_num", "field-chunk-size", "Enter a whole number from 1 to 8192."],
     ["overlapped_percent", "field-overlap", "Enter a whole number from 0 to 50."],
@@ -431,6 +441,20 @@ describe("Chunking method dialog, dataset default mode", () => {
     expect(within(dialog).getByTestId("field-chunk-size")).toHaveValue(400);
     expect(within(dialog).getByTestId("field-overlap")).toHaveValue(20);
     expect(within(dialog).queryByTestId("chunk-method-parsed-note")).toBeNull();
+  });
+
+  it("offers the Office caption model only for methods that can read Office files", async () => {
+    renderDataset();
+    const dialog = await screen.findByTestId("chunk-method-dialog");
+    await within(dialog).findByTestId("chunk-method-form");
+    const user = userEvent.setup();
+    expect(within(dialog).getByTestId("field-office-image-model")).toBeInTheDocument();
+    for (const method of ["qa", "audio", "email", "picture"]) {
+      await user.click(within(dialog).getByTestId(`chunk-method-option-${method}`));
+      expect(within(dialog).queryByTestId("field-office-image-model")).toBeNull();
+    }
+    await user.click(within(dialog).getByTestId("chunk-method-option-book"));
+    expect(within(dialog).getByTestId("field-office-image-model")).toBeInTheDocument();
   });
 
   it("saves through the dataset update route with only the changed keys", async () => {

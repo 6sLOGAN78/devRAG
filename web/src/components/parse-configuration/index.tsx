@@ -41,7 +41,7 @@ export interface ParseConfigurationProps {
   onEdit?: (field: ParseConfigField) => void;
 }
 
-function ImageModelField({ control, disabled, office = false }: { control: Control<ChunkFormInput>; disabled: boolean; office?: boolean }) {
+function ImageModelField({ control, disabled, office = false, answer }: { control: Control<ChunkFormInput>; disabled: boolean; office?: boolean; answer?: string | undefined }) {
   const { t } = useTranslation();
   const models = useModelsRequest("vision");
   return <FormField control={control} name={office ? "officeImageModel" : "imageModel"} render={({ field }) => (
@@ -50,18 +50,19 @@ function ImageModelField({ control, disabled, office = false }: { control: Contr
       <FormControl><LlmSelect type="vision" data-testid={office ? "field-office-image-model" : "field-image-model"} models={models.data ?? []}
         value={field.value ?? ""} onChange={field.onChange} disabled={disabled} /></FormControl>
       {office ? <FormDescription>{t("datasets.chunking.officeImageModelHelp")}</FormDescription> : null}
+      <ServerFieldError text={answer ?? null} />
     </FormItem>
   )} />;
 }
 
-function PictureFields({control,disabled}:{control:Control<ChunkFormInput>;disabled:boolean}) {
+function PictureFields({control,disabled,answer}:{control:Control<ChunkFormInput>;disabled:boolean;answer?:string|undefined}) {
   const {t}=useTranslation();
   const ocrOnly=useWatch({control,name:"pictureOcrOnly"});
   return (
     <>
         <p data-testid="picture-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.pictureSettings")}</p>
         <FormField control={control} name="pictureOcrOnly" render={({field})=><FormItem><FormLabel>{t("datasets.chunking.pictureOcrOnly")}</FormLabel><FormControl><input type="checkbox" data-testid="field-picture-ocr-only" checked={field.value ?? false} disabled={disabled} onChange={e=>field.onChange(e.target.checked)}/></FormControl></FormItem>}/>
-        <ImageModelField control={control} disabled={disabled || Boolean(ocrOnly)} />
+        <ImageModelField control={control} disabled={disabled || Boolean(ocrOnly)} answer={answer} />
     </>
   );
 }
@@ -142,8 +143,8 @@ export function ParseConfiguration({ control, availableBackends = [], ocrModels 
         </FormItem>
       )} />
       {isOcrBackend(layout) ? <OcrFields control={control} disabled={disabled} backend={layout} models={ocrModels}/> : null}
-      {layout === "figure" && !picture ? <ImageModelField control={control} disabled={disabled} /> : null}
-      {officeFigures ? <ImageModelField control={control} disabled={disabled} office /> : null}
+      {layout === "figure" && !picture ? <ImageModelField control={control} disabled={disabled} answer={answers.imageModel} /> : null}
+      {officeFigures ? <ImageModelField control={control} disabled={disabled} office answer={answers.officeImageModel} /> : null}
       <FormField control={control} name="pageRanges" render={({ field }) => (
         <FormItem>
           <FormLabel>{t("datasets.chunking.field.pages")}</FormLabel>
@@ -157,7 +158,7 @@ export function ParseConfiguration({ control, availableBackends = [], ocrModels 
       {tag ? <p data-testid="tag-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.tagSettings")}</p> : null}
       {email ? <p data-testid="email-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.emailSettings")}</p> : null}
       {audio ? <AudioFields control={control} disabled={disabled}/> : null}
-      {picture ? <PictureFields control={control} disabled={disabled}/> : null}
+      {picture ? <PictureFields control={control} disabled={disabled} answer={answers.imageModel}/> : null}
       {table ? <p data-testid="table-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.tableSettings")}</p> : null}
       {presentation ? <p data-testid="presentation-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.presentationSettings")}</p> : null}
       {laws ? <p data-testid="laws-settings-note" className="text-sm text-muted-foreground">{t("datasets.chunking.lawsSettings")}</p> : null}

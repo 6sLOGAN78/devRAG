@@ -83,6 +83,10 @@ describe("assistant and chat rail", () => {
     setSessions(context.server, [sessionRow(1, { name: "" }), sessionRow(2, { created_by: "other" })]); context.mount();
     await waitUntil(() => screen.queryByTestId("rail-chat-row")); expect(screen.getAllByTestId("rail-chat-row")).toHaveLength(1); expect(screen.getByTestId("rail-chat-row")).toHaveTextContent("New chat");
   });
+  it("lists a chat whose time cannot be read, without a date", async () => {
+    setSessions(context.server, [sessionRow(1, { update_time: 9e15 })]); context.mount();
+    await waitUntil(() => screen.queryByTestId("rail-chat-row")); expect(screen.getByTestId("rail-chat-row").querySelector("time")).toBeNull();
+  });
   it("retries the assistant list without losing the rail header", async () => {
     context.server.forced["GET /api/v1/chats"] = { status: 502, message: "failure" }; context.mount();
     await waitUntil(() => screen.queryByText("Couldn't load assistants.")); expect(screen.getByTestId("rail-assistant-new")).toBeInTheDocument();

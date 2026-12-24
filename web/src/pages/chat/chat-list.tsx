@@ -21,10 +21,16 @@ export function ChatList({ chatId, sessionId, page, onPage, onSelect, onNew }: {
     {sessions.data?.items.map((session) => <button key={session.id} type="button" data-testid="rail-chat-row" data-session-id={session.id} aria-current={sessionId === session.id ? "true" : undefined} onClick={() => onSelect(session.id)}
       className={cn("relative grid min-h-10 gap-1 rounded p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", sessionId === session.id && "bg-muted before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:bg-primary")}>
       <span className="truncate text-sm" title={session.name}>{session.name || t("chat.rail.untitled")}</span>
-      <time className="text-xs text-muted-foreground" dateTime={new Date(session.updateTime).toISOString()}>{new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(session.updateTime)}</time>
+      <ChatDate value={session.updateTime} language={i18n.language} />
     </button>)}
     <Pagination data-testid="rail-chat-pages" aria-label={t("chat.rail.chatPages")} page={page} pages={pages} onPageChange={onPage} previousLabel={t("common.pagination.previous")} nextLabel={t("common.pagination.next")} statusLabel={t("common.pagination.status", { page, pages })} />
   </section>;
+}
+/** One row with an unreadable time shows no date; formatting it would throw and take the whole list down. */
+function ChatDate({ value, language }: { value: number; language: string }) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return <time className="text-xs text-muted-foreground" dateTime={date.toISOString()}>{new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(date)}</time>;
 }
 export function RailSkeleton() {
   return <div data-testid="rail-skeleton" className="grid gap-2">{[0, 1, 2, 3, 4].map((index) => <Skeleton key={index} className="h-10 w-full" />)}</div>;

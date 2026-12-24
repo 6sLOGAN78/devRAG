@@ -1,6 +1,6 @@
 import { audioOf, type AudioView } from "./audio-features";
 import { slideOf, type SlideView } from "./slide-features";
-import { chatPath, chatsPath, chatSessionPath, chatSessionsPath, messageFeedbackPath } from "@/constants/api-paths";
+import { chatApiPath, chatsPath, chatSessionPath, chatSessionsPath, messageFeedbackPath } from "@/constants/api-paths";
 import { toPosition, type ChunkPosition } from "./chunk-service";
 import { request } from "./http";
 import { tableViewsOf, type TableView } from "./table-features";
@@ -132,16 +132,16 @@ export async function listAssistants(tenantId: string, page = 1, keywords = ""):
   return { items: array(d.items).map(toAssistant), total: count(d.total) };
 }
 export async function getAssistant(chatId: string): Promise<AssistantDetail> {
-  return toAssistantDetail(await request({ url: chatPath(chatId), method: "GET" }, { silent: true }));
+  return toAssistantDetail(await request({ url: chatApiPath(chatId), method: "GET" }, { silent: true }));
 }
 export async function createAssistant(tenantId: string, changes: AssistantChanges): Promise<AssistantDetail> {
   return toAssistantDetail(await request({ url: chatsPath, method: "POST", data: { tenant_id: tenantId, ...changesBody(changes) } }, { silent: true }));
 }
 export async function updateAssistant(chatId: string, changes: AssistantChanges): Promise<AssistantDetail> {
-  return toAssistantDetail(await request({ url: chatPath(chatId), method: "PUT", data: changesBody(changes) }, { silent: true }));
+  return toAssistantDetail(await request({ url: chatApiPath(chatId), method: "PUT", data: changesBody(changes) }, { silent: true }));
 }
 export async function deleteAssistant(chatId: string): Promise<void> {
-  await request({ url: chatPath(chatId), method: "DELETE" }, { silent: true });
+  await request({ url: chatApiPath(chatId), method: "DELETE" }, { silent: true });
 }
 export async function listSessions(chatId: string, page = 1): Promise<Page<SessionView>> {
   const d = asRecord(await request({ url: chatSessionsPath(chatId), method: "GET", params: { page: clampWhole(page, 1, Number.MAX_SAFE_INTEGER), page_size: 20 } }, { silent: true }));

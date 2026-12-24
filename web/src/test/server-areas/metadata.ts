@@ -7,6 +7,8 @@ function visible(server:DatasetServer,id:string){
   return row&&user&&(row.permission==="team"||row.created_by===user.id);
 }
 
+/** Edits answer as if their index copy is still pending. */
+export function setIndexPending(server:DatasetServer){server.areaState("metadata-pending",()=>({on:false})).on=true;}
 export const handle:AreaHandler=({server,config,method,url,ok})=>{
   if(url==="/api/v1/datasets/metadata/flattened"&&method==="GET"){
     const ids=String(config.params?.dataset_ids??"").split(",");
@@ -29,6 +31,6 @@ export const handle:AreaHandler=({server,config,method,url,ok})=>{
     const id=editMatch[1]!;
     const body=JSON.parse(String(config.data)) as {document_ids:string[];metadata:Record<string,string|number|boolean|null|string[]>;mode:string};
     for(const doc of server.documents[id]??[])if(body.document_ids.includes(doc.id))doc.metadata=body.mode==="replace"?body.metadata:{...doc.metadata,...body.metadata};
-    return ok({document_ids:body.document_ids,count:body.document_ids.length});
+    return ok({document_ids:body.document_ids,count:body.document_ids.length,...(server.areaState("metadata-pending",()=>({on:false})).on?{index_pending:true}:{})});
   }
 };

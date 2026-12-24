@@ -77,9 +77,9 @@ export function DatasetMetadata({datasetId, tenantId, canManage, selected, open,
     inFlight.current=true;setBusy(true);setError(null);
     const snapshot=[...selection];
     try{
-      await editDocumentMetadata(datasetId,snapshot,metadata,"merge");
+      const {indexPending}=await editDocumentMetadata(datasetId,snapshot,metadata,"merge");
       await Promise.all([client.invalidateQueries({queryKey:documentsKeyRoot(tenantId,datasetId)}),client.invalidateQueries({queryKey:["ws",tenantId,"metadata-fields",datasetId]})]);
-      if(isCurrent()){setDrafts([emptyDraft(nextId.current++)]);setErrors({});notifySuccess(t("datasets.metadata.saved",{count:snapshot.length}));}
+      if(isCurrent()){setDrafts([emptyDraft(nextId.current++)]);setErrors({});notifySuccess(t(indexPending?"datasets.metadata.savedPending":"datasets.metadata.saved",{count:snapshot.length}));}
     }catch{if(isCurrent())setError(t("datasets.metadata.failed"));}
     finally{inFlight.current=false;if(isCurrent())setBusy(false);}
   }

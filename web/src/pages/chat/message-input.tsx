@@ -40,7 +40,10 @@ export function MessageInput({ busy, disabled = false, error, restoreText, onSen
         if (event.key === "Enter" && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); void send(); }
       }} />
       <TooltipProvider><Tooltip><TooltipTrigger asChild><Button type="button" variant={busy ? "outline" : "default"} data-testid={busy ? "chat-stop" : "chat-send"} aria-label={actionLabel} aria-disabled={!busy && !allowed || undefined}
-        className="aria-disabled:opacity-50" onClick={() => { if (busy) onStop(); else void send(); }}>{busy ? <Square aria-hidden="true" /> : <Send aria-hidden="true" />}{t(busy ? "chat.input.stop" : "chat.input.send")}</Button></TooltipTrigger><TooltipContent>{actionLabel}</TooltipContent></Tooltip></TooltipProvider>
+        className="aria-disabled:opacity-50" onClick={(event) => {
+          if (!busy) void send();
+          else if (event.detail < 2) onStop(); // Send and Stop are one button: the second click of a double click on Send must not stop the answer
+        }}>{busy ? <Square aria-hidden="true" /> : <Send aria-hidden="true" />}{t(busy ? "chat.input.stop" : "chat.input.send")}</Button></TooltipTrigger><TooltipContent>{actionLabel}</TooltipContent></Tooltip></TooltipProvider>
     </div>
     <div className="flex justify-between gap-2"><p id={`${id}-hint`} data-testid="chat-hint" className="text-xs text-muted-foreground">{t("chat.input.hint")}</p>{text.length >= 7000 ? <p data-testid="chat-counter" aria-live="polite" className="text-xs tabular-nums text-muted-foreground">{t("chat.input.counter", { used: text.length, max: 8000 })}</p> : null}</div>
     {tooLong ? <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{t("chat.input.tooLong")}</p> : null}
