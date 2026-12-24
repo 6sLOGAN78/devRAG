@@ -297,7 +297,8 @@ def test_selected_backend_uses_actual_pdf_pages_and_operator_config(monkeypatch)
     monkeypatch.setenv("PDF_BACKEND_DOCLING_URL", "https://approved.example")
     monkeypatch.setenv("PDF_BACKEND_DOCLING_VERSION", "1.0.0")
 
-    def parse(data, endpoint, pages, selected):
+    def parse(data, endpoint, pages, selected, *, stopped, budget):
+        assert 0 < budget <= 50
         seen.append((data, endpoint.url, pages, selected))
         return docling.normalize(DOCLING_RESPONSE, pages, selected)
 
@@ -376,7 +377,10 @@ async def test_authenticated_service_dispatches_selected_backend_without_native_
             calls.append("native")
             raise AssertionError("selected service must not use native fallback")
 
-    def selected(name, content, options):
+    signals = []
+
+    def selected(name, content, options, *, stopped, deadline):
+        signals.append(stopped)
         calls.append((name, content, options))
         return {"schema_version": 1, "blocks": [], "report": {"pages_total": 1, "pages_without_text": 1,
                 "layout_backend": "docling", "layout_regions": 0}}
@@ -394,6 +398,7 @@ async def test_authenticated_service_dispatches_selected_backend_without_native_
                                      form={"options": json.dumps(options)})
         assert response.status_code == 200
         assert calls == [("docling", b"%PDF-1.4", options)]
+        assert signals[0].is_set(), "the provider call is told to stop once its request is over (audit R2 WR-07)"
 
 
 @pytest.mark.asyncio

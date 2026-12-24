@@ -483,3 +483,43 @@ def test_importing_the_package_does_not_import_litellm(module):
     code = f"import sys, {module}; bad = [m for m in ('litellm', 'openai') if m in sys.modules]; sys.exit(1 if bad else 0)"
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stderr[-500:]
+
+
+async def test_one_workspace_cannot_fill_the_lookup_pool(blocking_resolver):
+    """Audit R1 M-02: a workspace has a few lookups at a time; the rest of the pool stays free for the others."""
+    from rag.llm import chat_model
+
+    def custom(host: str, workspace: str) -> LiteLLMBase:
+        llm = _custom(host)
+        llm.workspace = workspace
+        return llm
+
+    greedy = [asyncio.create_task(custom(f"g{n}.invalid", "greedy")._checked_target(None)) for n in range(chat_model._GUARD_EXECUTOR._max_workers + 4)]
+    other = None
+    try:
+        await asyncio.to_thread(wait_until, lambda: len(blocking_resolver.hosts) == chat_model._LOOKUPS_PER_WORKSPACE, timeout=5, interval=0.01)
+        other = asyncio.create_task(custom("other.invalid", "other")._checked_target(None))
+        await asyncio.to_thread(wait_until, lambda: "other.invalid" in blocking_resolver.hosts, timeout=2, interval=0.01)
+        assert len([host for host in blocking_resolver.hosts if host != "other.invalid"]) == chat_model._LOOKUPS_PER_WORKSPACE
+    finally:
+        blocking_resolver.release.set()
+        results = await asyncio.gather(*greedy, *([other] if other else []), return_exceptions=True)
+    assert all(not isinstance(result, BaseException) for result in results), "waiting lookups run once a slot is free"
+    assert chat_model._LOOKUPS == {}
+
+
+async def test_an_abandoned_lookup_keeps_its_slot_until_its_thread_ends(blocking_resolver):
+    from rag.llm import chat_model
+
+    def custom(timeout: float) -> LiteLLMBase:
+        llm = _custom("slow.invalid", timeout=timeout)
+        llm.workspace = "w"
+        return llm
+
+    for _ in range(chat_model._LOOKUPS_PER_WORKSPACE + 2):
+        with pytest.raises(ModelException):
+            await custom(0.05)._checked_target(None)
+    assert len(blocking_resolver.hosts) <= chat_model._LOOKUPS_PER_WORKSPACE
+    blocking_resolver.release.set()
+    await asyncio.to_thread(wait_until, lambda: not chat_model._LOOKUPS, timeout=5, interval=0.01)
+    assert (await custom(5)._checked_target(None)).host == "slow.invalid"

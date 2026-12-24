@@ -17,7 +17,7 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 from deepdoc.model_runtime import NativeError
 from deepdoc.ocr_result import validate_result
-from rag.parsers.types import CLOUD_PDF_BACKENDS, OPERATOR_PDF_BACKENDS
+from rag.parsers.types import OPERATOR_PDF_BACKENDS
 
 
 class OCRRuntime(Protocol):
@@ -117,13 +117,10 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
             elif backend in OPERATOR_PDF_BACKENDS:
                 from rag.parsers.backend_registry import run_selected
 
-                if backend in CLOUD_PDF_BACKENDS:
-                    stopped = Event()
+                stopped = Event()
 
                 def selected_call():
-                    if stopped is not None:
-                        return run_selected(backend, content, options, stopped=stopped, deadline=deadline)
-                    return run_selected(backend, content, options)
+                    return run_selected(backend, content, options, stopped=stopped, deadline=deadline)
 
                 call, args = selected_call, ()
             else:

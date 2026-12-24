@@ -12,6 +12,21 @@ from common.doc_store.doc_store_base import DocStoreConnection, index_name
 MAX_CANDIDATES = 64
 MAX_LEAVES_PER_SUMMARY = 200
 MAX_LOOKUP_LEAVES = 2000
+# Highlight boxes sent with summary leaves. An answer cites at most 30 summaries of 200 leaves and the browser refuses a frame over
+# 32 MiB (``web/src/services/sse.ts``); this budget, shared by the leaves, keeps their positions under 8 MiB (audit R4 WR-01).
+MAX_BOXES_PER_LEAF = 64
+MAX_LEAF_BOXES = 72_000
+
+
+def leaf_location(leaf: dict[str, Any], *, leaves: int) -> dict[str, Any]:
+    """The location fields of one source leaf, with its first boxes when it has more than its share of the budget."""
+    fields = chunk_view_fields(leaf)
+    limit = max(1, min(MAX_BOXES_PER_LEAF, MAX_LEAF_BOXES // max(1, leaves)))
+    if len(fields["positions"]) > limit:
+        fields["positions"] = fields["positions"][:limit]
+        pages = {str(box["page"]) for box in fields["positions"]}
+        fields["page_sizes"] = {page: size for page, size in fields["page_sizes"].items() if page in pages}
+    return fields
 
 
 def visible_summaries(rows: list[dict[str, Any]], store: DocStoreConnection, tenant_id: str,
@@ -81,6 +96,7 @@ def visible_summaries(rows: list[dict[str, Any]], store: DocStoreConnection, ten
         for leaf in fetched.hits:
             leaf_rows[(dataset_id, str(leaf.get("id")))] = leaf
     result = {}
+    shown = sum(len(leaves) for _, leaves, _ in valid.values())
     for chunk_id, (row, leaves, source_ids) in valid.items():
         source_rows = [leaf_rows.get((row["kb_id"], leaf_id)) for leaf_id in leaves]
         if any(leaf is None or leaf.get("doc_id") not in source_ids or leaf.get("kb_id") != row["kb_id"] or leaf.get("origin_kwd") == "raptor"
@@ -88,7 +104,7 @@ def visible_summaries(rows: list[dict[str, Any]], store: DocStoreConnection, ten
             continue
         result[chunk_id] = [
             {"chunk_id": str(leaf["id"]), "doc_id": str(leaf["doc_id"]), "doc_name": str(leaf.get("docnm_kwd") or ""),
-             "dataset_id": str(leaf["kb_id"]), "content": leaf["content_with_weight"][:512], **chunk_view_fields(leaf)}
+             "dataset_id": str(leaf["kb_id"]), "content": leaf["content_with_weight"][:512], **leaf_location(leaf, leaves=shown)}
             for leaf in source_rows
         ]
     return result

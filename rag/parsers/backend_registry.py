@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
+import socket
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock, Thread
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -24,12 +26,58 @@ class BackendUnavailable(Exception):
 
 
 # httpx timeouts bound each read, not the whole request, so a backend sending one byte per read window never timed out (audit R2
-# WR-07). Bodies are requested uncompressed and read with iter_raw(), so the size cap and this total deadline are checked on every
-# network read; the worst overrun is one read window. Remaining limit: response headers are read by httpx under the per-read timeout
-# only, so a configured backend that trickles its header bytes is bounded by the per-read timeout per byte, not by this total. These
-# endpoints are operator-configured; closing that would need a custom transport.
+# WR-07). Bodies are requested uncompressed and read with iter_raw(), so the size cap and the total deadline are checked on every
+# network read. A read that is already waiting, including the response headers, is ended by ``_Watch`` instead.
 TOTAL_DEADLINE_SECONDS = 50.0
 _IDENTITY = {"Accept-Encoding": "identity"}
+
+
+class _Watch:
+    """Ends one provider call at its deadline or on Stop by shutting its socket down, which wakes a blocked read."""
+
+    def __init__(self, budget: float, stopped: Event | None) -> None:
+        self.deadline = time.monotonic() + budget
+        self.stopped = stopped or Event()
+        self._finished = Event()
+        self._mutex = Lock()
+        self._socket: Any = None
+        self._ended = False
+        self._thread = Thread(target=self._run, name="pdf-backend-deadline", daemon=True)
+
+    def trace(self, name: str, info: dict[str, Any]) -> None:
+        """httpcore's trace extension: the only public way to reach the socket before the response headers arrive."""
+        if name in {"connection.connect_tcp.complete", "connection.start_tls.complete"}:
+            opened = info["return_value"].get_extra_info("socket")
+            with self._mutex:
+                self._socket = opened
+                if self._ended:
+                    self._shut()
+
+    def _shut(self) -> None:
+        if self._socket is not None:
+            with contextlib.suppress(OSError):
+                self._socket.shutdown(socket.SHUT_RDWR)
+
+    def _run(self) -> None:
+        while not self._finished.wait(0.1):
+            if self.stopped.is_set() or time.monotonic() > self.deadline:
+                with self._mutex:
+                    self._ended = True
+                    self._shut()
+                return
+
+    def check(self) -> None:
+        if self.stopped.is_set():
+            raise BackendUnavailable()
+        _past(self.deadline)
+
+    def __enter__(self) -> _Watch:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._finished.set()
+        self._thread.join()
 
 
 def _past(deadline: float) -> None:
@@ -64,7 +112,8 @@ class BackendEndpoint:
             raise ValueError("invalid operator backend endpoint")
 
 
-def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: dict[str, str], *, transport: httpx.BaseTransport | None = None) -> dict[str, Any]:
+def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: dict[str, str], *, transport: httpx.BaseTransport | None = None,
+                 stopped: Event | None = None, budget: float = TOTAL_DEADLINE_SECONDS) -> dict[str, Any]:
     """Send one PDF, never follow redirects, and cap the complete JSON response."""
     if not content.startswith(b"%PDF-") or len(content) > 100 * 1024 * 1024:
         raise BackendUnavailable()
@@ -72,15 +121,16 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
     if endpoint.token:
         headers["Authorization"] = f"Bearer {endpoint.token}"
     try:
-        deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
-        with httpx.Client(base_url=endpoint.url, timeout=50, transport=transport, follow_redirects=False, trust_env=False) as client:
-            with client.stream("POST", path, headers=headers, files={"files": ("source.pdf", content, "application/pdf")}, data=fields) as response:
+        with (_Watch(budget, stopped) as watch,
+              httpx.Client(base_url=endpoint.url, timeout=min(50, budget), transport=transport, follow_redirects=False, trust_env=False) as client):
+            with client.stream("POST", path, headers=headers, files={"files": ("source.pdf", content, "application/pdf")}, data=fields,
+                               extensions={"trace": watch.trace}) as response:
                 if response.status_code != 200 or "application/json" not in response.headers.get("content-type", ""):
                     raise BackendUnavailable()
                 payload = bytearray()
                 for chunk in _raw(response):
                     payload.extend(chunk)
-                    _past(deadline)
+                    watch.check()
                     if len(payload) > 32 * 1024 * 1024:
                         raise BackendUnavailable()
         def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -97,7 +147,8 @@ def request_json(endpoint: BackendEndpoint, path: str, content: bytes, fields: d
         raise BackendUnavailable() from None
 
 
-def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fields: dict[str, str], *, transport: httpx.BaseTransport | None = None) -> bytes:
+def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fields: dict[str, str], *, transport: httpx.BaseTransport | None = None,
+                       stopped: Event | None = None, budget: float = TOTAL_DEADLINE_SECONDS) -> bytes:
     """Accept a bounded ZIP or poll the pinned wrapper's same-origin result."""
     if not content.startswith(b"%PDF-") or len(content) > 100 * 1024 * 1024:
         raise BackendUnavailable()
@@ -105,14 +156,16 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
     if endpoint.token:
         headers["Authorization"] = f"Bearer {endpoint.token}"
     try:
-        deadline = time.monotonic() + 49
-        with httpx.Client(base_url=endpoint.url, timeout=35, transport=transport, follow_redirects=False, trust_env=False) as client:
-            with client.stream("POST", path, headers=headers, files={"file": ("source.pdf", content, "application/pdf")}, data=fields) as response:
+        with (_Watch(min(49, budget), stopped) as watch,
+              httpx.Client(base_url=endpoint.url, timeout=min(35, budget), transport=transport, follow_redirects=False, trust_env=False) as client):
+            deadline, traced = watch.deadline, {"trace": watch.trace}
+            with client.stream("POST", path, headers=headers, files={"file": ("source.pdf", content, "application/pdf")}, data=fields,
+                               extensions=traced) as response:
                 if response.status_code == 200:
-                    return _bounded_zip(response, deadline)
+                    return _bounded_zip(response, watch)
                 if response.status_code != 202 or "application/json" not in response.headers.get("content-type", ""):
                     raise BackendUnavailable()
-                pending = _bounded_status(response, fields["request_id"], deadline)
+                pending = _bounded_status(response, fields["request_id"], watch)
             if pending["status"] in {"failed", "canceled", "submission_unknown"}:
                 raise BackendUnavailable()
             request_id = fields["request_id"]
@@ -120,39 +173,40 @@ def request_attachment(endpoint: BackendEndpoint, path: str, content: bytes, fie
             # a provider response must not choose a new origin for the next request.
             status_path = f"/v1/file_parse/{request_id}"
             while time.monotonic() < deadline:
-                with client.stream("GET", status_path, headers=headers, timeout=min(3, max(0.1, deadline - time.monotonic()))) as status:
-                    pending = _bounded_status(status, request_id, deadline)
+                with client.stream("GET", status_path, headers=headers, extensions=traced, timeout=min(3, max(0.1, deadline - time.monotonic()))) as status:
+                    pending = _bounded_status(status, request_id, watch)
                 if pending["status"] == "completed":
-                    with client.stream("GET", status_path + "/result", headers=headers,
+                    with client.stream("GET", status_path + "/result", headers=headers, extensions=traced,
                                        timeout=min(5, max(0.1, deadline - time.monotonic()))) as result:
-                        return _bounded_zip(result, deadline)
+                        return _bounded_zip(result, watch)
                 if pending["status"] in {"failed", "canceled", "submission_unknown"}:
                     raise BackendUnavailable()
-                time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+                watch.stopped.wait(min(0.5, max(0, deadline - time.monotonic())))
+                watch.check()
             raise BackendUnavailable()
     except (httpx.HTTPError, OSError, ValueError, KeyError, RecursionError):
         raise BackendUnavailable() from None
 
 
-def _bounded_zip(response: httpx.Response, deadline: float) -> bytes:
+def _bounded_zip(response: httpx.Response, watch: _Watch) -> bytes:
     if response.status_code != 200 or "application/zip" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
     for chunk in _raw(response):
         payload.extend(chunk)
-        _past(deadline)
+        watch.check()
         if len(payload) > 32 * 1024 * 1024:
             raise BackendUnavailable()
     return bytes(payload)
 
 
-def _bounded_status(response: httpx.Response, request_id: str, deadline: float) -> dict[str, Any]:
+def _bounded_status(response: httpx.Response, request_id: str, watch: _Watch) -> dict[str, Any]:
     if response.status_code not in {200, 202} or "application/json" not in response.headers.get("content-type", ""):
         raise BackendUnavailable()
     payload = bytearray()
     for chunk in _raw(response):
         payload.extend(chunk)
-        _past(deadline)
+        watch.check()
         if len(payload) > 4096:
             raise BackendUnavailable()
     value = json.loads(payload)
@@ -283,15 +337,15 @@ def run_selected(name: str, content: bytes, raw_options: dict[str, Any], *, stop
             elif name == "docling":
                 from rag.parsers.backends.docling import parse
 
-                blocks = parse(content, endpoint, page_sizes, selected)
+                blocks = parse(content, endpoint, page_sizes, selected, stopped=stopped, budget=min(50, deadline))
             elif name == "opendataloader":
                 from rag.parsers.backends.opendataloader import parse
 
-                blocks = parse(content, endpoint, page_sizes, selected)
+                blocks = parse(content, endpoint, page_sizes, selected, stopped=stopped, budget=min(50, deadline))
             else:
                 from rag.parsers.backends.mineru import parse
 
-                blocks = parse(content, endpoint, page_sizes, selected)
+                blocks = parse(content, endpoint, page_sizes, selected, stopped=stopped, budget=min(50, deadline))
             return wire_result(name, blocks, {page: page_sizes[page] for page in selected}, options.max_text_bytes)
     except FileTooLarge:
         raise NativeError("file_too_large", 413) from None

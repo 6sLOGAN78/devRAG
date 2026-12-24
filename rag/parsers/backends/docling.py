@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from threading import Event
 from typing import Any
 
 import httpx
 
-from rag.parsers.backend_registry import BackendEndpoint, BackendUnavailable, page_box, request_json
+from rag.parsers.backend_registry import TOTAL_DEADLINE_SECONDS, BackendEndpoint, BackendUnavailable, page_box, request_json
 from rag.parsers.types import PageBox, ParsedBlock
 
 
@@ -84,7 +85,8 @@ def normalize(payload: dict[str, Any], page_sizes: dict[int, tuple[float, float]
         raise BackendUnavailable() from None
 
 
-def parse(content: bytes, endpoint: BackendEndpoint, page_sizes: dict[int, tuple[float, float]], selected: set[int], *, transport: httpx.BaseTransport | None = None) -> list[ParsedBlock]:
+def parse(content: bytes, endpoint: BackendEndpoint, page_sizes: dict[int, tuple[float, float]], selected: set[int], *, transport: httpx.BaseTransport | None = None,
+          stopped: Event | None = None, budget: float = TOTAL_DEADLINE_SECONDS) -> list[ParsedBlock]:
     payload = request_json(endpoint, "/v1/convert/file", content,
-                           {"to_formats": "json", "image_export_mode": "placeholder"}, transport=transport)
+                           {"to_formats": "json", "image_export_mode": "placeholder"}, transport=transport, stopped=stopped, budget=budget)
     return normalize(payload, page_sizes, selected)

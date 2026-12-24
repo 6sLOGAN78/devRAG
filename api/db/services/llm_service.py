@@ -183,9 +183,13 @@ class LLMBundle:
                 raise _unavailable() from None
         if self.model_type == "vision":
             from rag.llm.vision_model import VisionBase
-            return VisionBase(self._spec,self.ref.model,api_key,api_base,api_version,sleep=self._sleep or asyncio.sleep,**common)
+            vision = VisionBase(self._spec,self.ref.model,api_key,api_base,api_version,sleep=self._sleep or asyncio.sleep,**common)
+            vision.workspace = self.tenant_id
+            return vision
         if self.model_type == "chat":
-            return LiteLLMBase(self._spec, self.ref.model, api_key, api_base, api_version, sleep=self._sleep or asyncio.sleep, **common)
+            chat = LiteLLMBase(self._spec, self.ref.model, api_key, api_base, api_version, sleep=self._sleep or asyncio.sleep, **common)
+            chat.workspace = self.tenant_id
+            return chat
         if self.model_type == "rerank":
             return build_rerank(self._spec, self.ref.model, api_key, api_base, api_version, sleep=self._sleep or asyncio.sleep, **common)
         return build_embedder(self._spec, self.ref.model, api_key, api_base, api_version, sleep=self._sync_sleep, **common)

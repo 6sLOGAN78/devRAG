@@ -24,7 +24,9 @@ const networkError = () => new ApiError({ code: -1, status: 0, kind: "network", 
  *     (`upload_rules.MAX_NAME_LENGTH`, <= 1 KiB), three ids (<= 192 B) and keys: about 3.4 KiB before positions;
  *   - 6000 x 3.4 KiB ~= 20 MiB, plus 30 chunk bodies (chunk_token_num <= 8192, ~4 MiB worst) and the answer
  *     (max_tokens <= 8192, well under 1 MiB).
- * That leaves ~8 MiB for leaf `positions`, which the server does not bound (~25 boxes of ~55 B per leaf).
+ *   - leaf `positions`: at most 64 boxes per leaf and 72000 per answer (`raptor_visibility.MAX_BOXES_PER_LEAF`,
+ *     `MAX_LEAF_BOXES`), ~4 MiB at ~55 B a box.
+ * Together about 29 MiB, inside the limit.
  * A frame past this is rejected as a network error; `useChatTurn` then refetches the stored message.
  */
 export const MAX_EVENT_BYTES = 32 * 1048576;

@@ -7,11 +7,12 @@ import io
 import json
 import math
 import zipfile
+from threading import Event
 from typing import Any
 
 import httpx
 
-from rag.parsers.backend_registry import BackendEndpoint, BackendUnavailable, page_box, request_attachment, request_json
+from rag.parsers.backend_registry import TOTAL_DEADLINE_SECONDS, BackendEndpoint, BackendUnavailable, page_box, request_attachment, request_json
 from rag.parsers.types import ParsedBlock
 
 
@@ -158,7 +159,8 @@ def normalize_v4(payload: dict[str, Any], page_sizes: dict[int, tuple[float, flo
         raise BackendUnavailable() from None
 
 
-def parse(content: bytes, endpoint: BackendEndpoint, page_sizes: dict[int, tuple[float, float]], selected: set[int], *, transport: httpx.BaseTransport | None = None) -> list[ParsedBlock]:
+def parse(content: bytes, endpoint: BackendEndpoint, page_sizes: dict[int, tuple[float, float]], selected: set[int], *, transport: httpx.BaseTransport | None = None,
+          stopped: Event | None = None, budget: float = TOTAL_DEADLINE_SECONDS) -> list[ParsedBlock]:
     if endpoint.version == "4.1.6":
         if not selected:
             raise BackendUnavailable()
@@ -167,12 +169,12 @@ def parse(content: bytes, endpoint: BackendEndpoint, page_sizes: dict[int, tuple
         request_id = hashlib.sha256(content + b"\0" + endpoint.version.encode() + b"\0" + page_range.encode()).hexdigest()
         attachment = request_attachment(endpoint, "/v1/file_parse", content,
                                         {"tier": "basic", "output_formats": "default", "page_range": page_range,
-                                         "wait_timeout": "30", "request_id": request_id}, transport=transport)
+                                         "wait_timeout": "30", "request_id": request_id}, transport=transport, stopped=stopped, budget=budget)
         return normalize_v4(_structured_content(attachment), page_sizes, selected, endpoint.version)
     payload = request_json(endpoint, "/file_parse", content,
                            {"return_content_list": "true", "return_md": "false", "return_images": "false",
                             "response_format_zip": "false", "start_page_id": "0", "end_page_id": str(len(page_sizes) - 1)},
-                           transport=transport)
+                           transport=transport, stopped=stopped, budget=budget)
     if payload.get("version") != endpoint.version:
         raise BackendUnavailable()
     return normalize(payload, page_sizes, selected)

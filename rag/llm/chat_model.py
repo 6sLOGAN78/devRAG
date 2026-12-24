@@ -23,6 +23,8 @@ import asyncio
 import contextlib
 import ipaddress
 import logging
+import time
+import threading
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator, Mapping
@@ -56,11 +58,31 @@ _BODY_LIMIT = 65536
 # loop, so a lookup runs on this shared pool instead and its waiter gives up after a short deadline, refusing the call with
 # the guard's typed error (fail closed, audit R1 M-02). Checks that need no DNS (missing base URL, the documented public host,
 # an IP-literal host) run inline and never touch the pool.
-# Remaining limit: many slow lookups can still fill the pool and delay other tenants whose base URLs use custom hostnames;
-# those calls get the typed timeout after the deadline. Default hosts and IP literals are unaffected. A per-tenant limit or an
-# async resolver would be the next step.
+# A lookup thread cannot be interrupted, so each workspace may hold only a few at a time: its own slow hostnames then delay
+# its own calls and never fill the pool for the others. A slot is given back when the thread ends, not when its waiter gives up.
 _GUARD_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="llm-url-guard")
 _GUARD_DEADLINE_SECONDS = 5.0
+_LOOKUPS_PER_WORKSPACE = 4
+_LOOKUPS: dict[str, int] = {}  # workspace -> lookups holding a thread
+_LOOKUPS_LOCK = threading.Lock()
+
+
+def _take_lookup(workspace: str) -> bool:
+    with _LOOKUPS_LOCK:
+        running = _LOOKUPS.get(workspace, 0)
+        if running >= _LOOKUPS_PER_WORKSPACE:
+            return False
+        _LOOKUPS[workspace] = running + 1
+        return True
+
+
+def _give_back_lookup(workspace: str) -> None:
+    with _LOOKUPS_LOCK:
+        running = _LOOKUPS[workspace] - 1
+        if running:
+            _LOOKUPS[workspace] = running
+        else:
+            del _LOOKUPS[workspace]
 
 
 def _needs_lookup(url: str) -> bool:
@@ -229,6 +251,7 @@ class Base(ABC):
         self.timeout = float(timeout if timeout is not None else llm_settings.chat_timeout_seconds)
         self.trust_extra_headers = trust_extra_headers
         self.last_usage: Usage | None = None
+        self.workspace: str | None = None  # set by the caller that knows it; bounds this workspace's hostname lookups
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(provider={self.spec.name!r}, model={self.model_name!r})"
@@ -325,10 +348,19 @@ class LiteLLMBase(Base):
             return None
         if not _needs_lookup(self.api_base):
             return self._check_target(validated)
+        expires_at = time.monotonic() + min(_GUARD_DEADLINE_SECONDS, self.timeout)
+        workspace = self.workspace
+        if workspace is not None:
+            while not _take_lookup(workspace):
+                if time.monotonic() >= expires_at:
+                    raise self._lookup_refused("workspace_limit")
+                await asyncio.sleep(0.02)
         job = _GUARD_EXECUTOR.submit(self._check_target, validated)
+        if workspace is not None:
+            job.add_done_callback(lambda _job: _give_back_lookup(workspace))
         waiter = asyncio.wrap_future(job)
         try:
-            done, _pending = await asyncio.wait({waiter}, timeout=min(_GUARD_DEADLINE_SECONDS, self.timeout))
+            done, _pending = await asyncio.wait({waiter}, timeout=max(0.0, expires_at - time.monotonic()))
         except BaseException:
             job.cancel()  # drops a lookup that has not started
             waiter.cancel()
@@ -336,9 +368,12 @@ class LiteLLMBase(Base):
         if not done:
             job.cancel()
             waiter.cancel()
-            logger.warning("base URL lookup refused provider=%s reason=lookup_timeout", self.spec.name)
-            raise ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message="base URL rejected: unresolvable")
+            raise self._lookup_refused("lookup_timeout")
         return waiter.result()
+
+    def _lookup_refused(self, reason: str) -> ModelException:
+        logger.warning("base URL lookup refused provider=%s reason=%s", self.spec.name, reason)
+        return ModelException(LLMErrorCode.ERROR_INVALID_REQUEST, message="base URL rejected: unresolvable")
 
     def _model_string(self) -> str:
         return f"{self.spec.litellm_prefix}{self.model_name}"
