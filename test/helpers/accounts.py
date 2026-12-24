@@ -13,15 +13,18 @@ rows, the tenant's Elasticsearch index (by its exact name) and its MinIO objects
 from __future__ import annotations
 
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import pymysql
 
 from test.helpers.db import root_connection
 
 TEST_PASSWORD = "test-only-pass-0001"
 _DB_NAME = "rag_flow"
+_DEADLOCK = 1213
 _STORAGE_BUCKET = "ragflow"
 
 
@@ -114,23 +117,37 @@ def delete_accounts(accounts: list[Account]) -> None:
         with conn.cursor() as cur:
             cur.execute(f"USE `{_DB_NAME}`")
             for acc in accounts:
-                cur.execute("DELETE FROM `api_token` WHERE `tenant_id` = %s", (acc.tenant_id,))
-                # Model structure rows are reached through the tenant's provider ids (plan 03-09).
-                cur.execute("SELECT `id` FROM `tenant_model_provider` WHERE `tenant_id` = %s", (acc.tenant_id,))
-                for (provider_id,) in cur.fetchall():
-                    cur.execute("DELETE FROM `tenant_model` WHERE `provider_id` = %s", (provider_id,))
-                    cur.execute("DELETE FROM `tenant_model_instance` WHERE `provider_id` = %s", (provider_id,))
-                cur.execute("DELETE FROM `tenant_model_provider` WHERE `tenant_id` = %s", (acc.tenant_id,))
-                cur.execute("DELETE FROM `tenant_llm` WHERE `tenant_id` = %s", (acc.tenant_id,))
-                _delete_dataset_rows(cur, acc.tenant_id)
-                _delete_chat_rows(cur, acc.tenant_id)
-                cur.execute("DELETE FROM `user_tenant` WHERE `user_id` = %s", (acc.user_id,))
-                cur.execute("DELETE FROM `tenant` WHERE `id` = %s", (acc.tenant_id,))
-                cur.execute("DELETE FROM `user` WHERE `id` = %s", (acc.user_id,))
+                _retry_deadlock(lambda acc=acc: _delete_account_rows(cur, acc))
     finally:
         conn.close()
     for acc in accounts:
         delete_tenant_artifacts(acc.tenant_id)
+
+
+def _retry_deadlock(delete: Callable[[], None], attempts: int = 5) -> None:
+    """Cleanups of parallel test runs can lock the same index gaps. MySQL then rolls one statement back, and deleting again is safe."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return delete()
+        except pymysql.err.OperationalError as exc:
+            if exc.args[0] != _DEADLOCK or attempt == attempts:
+                raise
+
+
+def _delete_account_rows(cur: Any, acc: Account) -> None:
+    cur.execute("DELETE FROM `api_token` WHERE `tenant_id` = %s", (acc.tenant_id,))
+    # Model structure rows are reached through the tenant's provider ids (plan 03-09).
+    cur.execute("SELECT `id` FROM `tenant_model_provider` WHERE `tenant_id` = %s", (acc.tenant_id,))
+    for (provider_id,) in cur.fetchall():
+        cur.execute("DELETE FROM `tenant_model` WHERE `provider_id` = %s", (provider_id,))
+        cur.execute("DELETE FROM `tenant_model_instance` WHERE `provider_id` = %s", (provider_id,))
+    cur.execute("DELETE FROM `tenant_model_provider` WHERE `tenant_id` = %s", (acc.tenant_id,))
+    cur.execute("DELETE FROM `tenant_llm` WHERE `tenant_id` = %s", (acc.tenant_id,))
+    _delete_dataset_rows(cur, acc.tenant_id)
+    _delete_chat_rows(cur, acc.tenant_id)
+    cur.execute("DELETE FROM `user_tenant` WHERE `user_id` = %s", (acc.user_id,))
+    cur.execute("DELETE FROM `tenant` WHERE `id` = %s", (acc.tenant_id,))
+    cur.execute("DELETE FROM `user` WHERE `id` = %s", (acc.user_id,))
 
 
 def _delete_dataset_rows(cur: Any, tenant_id: str) -> None:
