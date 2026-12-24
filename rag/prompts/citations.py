@@ -51,7 +51,7 @@ def _index(digits: str) -> int | None:
 
 
 def canonicalise(text: str, chunk_count: int) -> str:
-    """Normalise model variants and drop impossible markers outside code."""
+    """Normalise ``##N$$`` and ``[ID:N]`` and drop impossible ones, outside code. A bare ``[N]`` is prose and stays (R-272)."""
     count = max(0, chunk_count)
 
     def normalise_prose(prose: str) -> str:
@@ -59,14 +59,8 @@ def canonicalise(text: str, chunk_count: int) -> str:
             number = _index(match.group(1))
             return f"##{number}$$" if number is not None and number < count else ""
 
-        def bracket(match: re.Match[str]) -> str:
-            number = _index(match.group(2))
-            if number is not None and number < count:
-                return f"##{number}$$"
-            return "" if match.group(1) else match.group(0)
-
         prose = re.sub(r"##\s*(\d+)\s*\$\$", marker, prose)
-        prose = re.sub(r"\[(ID:\s*)?(\d+)\]", bracket, prose, flags=re.I)
+        prose = re.sub(r"\[ID:\s*(\d+)\]", marker, prose, flags=re.I)
         return re.sub(r"(##\d+\$\$)(?:\1)+", r"\1", prose)
 
     return "".join(part if code else normalise_prose(part) for code, part in _segments(text))

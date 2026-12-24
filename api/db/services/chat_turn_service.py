@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import logging
+import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from api.db.database import DB
@@ -33,6 +35,29 @@ from rag.prompts.generator import CITATION_RULES, ContextChunk, Prompt, assemble
 logger = logging.getLogger(__name__)
 
 
+class Settlement:
+    """Lets exactly one save settle a turn (audit R1 L-03).
+
+    A save that outlives its deadline keeps running in its thread, so a later "failed" or "stopped" save could overwrite the
+    complete answer. The first save to claim the turn owns it. If that save fails, the turn is open again for the next one.
+    """
+
+    def __init__(self) -> None:
+        self._mutex = threading.Lock()
+        self._claimed = False
+
+    def claim(self) -> bool:
+        with self._mutex:
+            if self._claimed:
+                return False
+            self._claimed = True
+            return True
+
+    def reopen(self) -> None:
+        with self._mutex:
+            self._claimed = False
+
+
 @dataclass(frozen=True)
 class TurnPlan:
     chat_id: str
@@ -52,6 +77,7 @@ class TurnPlan:
     notice: dict[str, int]
     used_embedder: LLMBundle | None
     settings: Settings
+    settlement: Settlement = field(default_factory=Settlement, compare=False)
 
 
 @dataclass(frozen=True)
@@ -210,47 +236,71 @@ def _store(plan: TurnPlan, final: FinalMessage) -> None:
         conversation_service.append_assistant_message(plan.session_id, message)
 
 
-def persist_complete(plan: TurnPlan, final: FinalMessage) -> None:
+def _store_if_present(plan: TurnPlan, final: FinalMessage) -> None:
+    """Store an unfinished turn; a session or assistant deleted during the turn leaves nothing to store (audit R1 L-06)."""
     try:
         _store(plan, final)
+    except ServiceError as exc:
+        if exc.kind is not Kind.NOT_FOUND:
+            raise
+
+
+@contextlib.contextmanager
+def _settling(plan: TurnPlan) -> Iterator[bool]:
+    """True when the caller owns the turn's outcome. Only the owner releases the session lock."""
+    if not plan.settlement.claim():
+        yield False
+        return
+    try:
+        yield True
+    except BaseException:
+        plan.settlement.reopen()
+        raise
     finally:
         plan.lock.release()
 
 
+def persist_complete(plan: TurnPlan, final: FinalMessage) -> None:
+    with _settling(plan) as owner:
+        if owner:
+            _store(plan, final)
+
+
 def persist_partial(plan: TurnPlan, text: str, estimated_usage: Usage | None = None, *, model_called: bool = True) -> None:
     """Store a stopped turn. ``model_called=False`` means the stop came before any model call: zero usage, no counter."""
-    try:
+    with _settling(plan) as owner:
+        if not owner:
+            return
         answer = canonicalise(text, len(plan.used_chunks))
         cited = set(valid_indices(answer, len(plan.used_chunks)))
+        # A stream that ran to its end reported its usage and the bundle counted it; only a cut-off stream is estimated here.
+        reported = plan.bundle.last_usage if plan.bundle is not None and model_called else None
         if not model_called:
-            usage = {"input": 0, "output": 0, "total": 0}
-        elif estimated_usage is not None:
-            usage = _usage(estimated_usage, plan.prompt, answer)
+            usage = {"input": 0, "output": 0, "total": 0, "estimated": True}
+        elif reported is not None:
+            usage = _usage(reported, plan.prompt, answer)
         else:
-            usage = estimate_usage(plan, answer)
-        usage["estimated"] = True
+            usage = {**_usage(estimated_usage, plan.prompt, answer), "estimated": True}
         final = FinalMessage(answer, reference(plan.used_chunks, cited), usage,
                              max(0, int((time.monotonic() - plan.started_at) * 1000)), "stopped", False)
-        _store(plan, final)
-        if model_called and plan.bundle is not None and not getattr(plan.lock, "usage_recorded", False):
+        _store_if_present(plan, final)
+        if model_called and plan.bundle is not None and reported is None and not getattr(plan.lock, "usage_recorded", False):
             try:
                 tenant_llm_service.add_used_tokens(plan.tenant_id, plan.bundle.provider, plan.bundle.model, usage["total"])
                 plan.lock.usage_recorded = True
             except Exception as exc:  # noqa: BLE001 - losing a counter cannot lose a stopped answer
                 logger.error("stopped turn usage not recorded tenant=%s chat=%s error=%s", plan.tenant_id, plan.chat_id, type(exc).__name__)
-    finally:
-        plan.lock.release()
 
 
 def persist_failed(plan: TurnPlan, text: str = "") -> None:
-    try:
+    with _settling(plan) as owner:
+        if not owner:
+            return
         answer = canonicalise(text, len(plan.used_chunks))
         cited = set(valid_indices(answer, len(plan.used_chunks)))
         final = FinalMessage(answer, reference(plan.used_chunks, cited), estimate_usage(plan, answer),
                              max(0, int((time.monotonic() - plan.started_at) * 1000)), "failed", False)
-        _store(plan, final)
-    finally:
-        plan.lock.release()
+        _store_if_present(plan, final)
 
 
 def settle_later(persist: Callable[..., None], plan: TurnPlan, *args: Any, **kwargs: Any) -> None:
@@ -263,6 +313,14 @@ def settle_later(persist: Callable[..., None], plan: TurnPlan, *args: Any, **kwa
             logger.error("turn settle failed chat=%s session=%s step=%s error=%s", plan.chat_id, plan.session_id, persist.__name__, type(exc).__name__)
 
     DB_EXECUTOR.submit(persist, plan, *args, **kwargs).add_done_callback(logged)
+
+
+def settle_abandoned(plan: TurnPlan, text: str) -> None:
+    """The reader left before the end. The configured empty response is already whole, so it is kept as complete (audit R1 L-04)."""
+    if plan.empty:
+        settle_later(persist_complete, plan, finalise(plan, ""))
+    else:
+        settle_later(persist_partial, plan, text)
 
 
 def _settle_when_prepared(job: Future[TurnPlan], persist: Callable[..., None], **kwargs: Any) -> None:
@@ -322,7 +380,7 @@ async def async_complete_turn(settings: Settings, principal: Principal, request:
         return final_view(plan, final)
     except asyncio.CancelledError:
         # A disconnect: store the stop without awaiting, so a second cancellation cannot strand the lock.
-        settle_later(persist_partial, plan, "".join(pieces), model_called=not plan.empty)
+        settle_abandoned(plan, "".join(pieces))
         raise
     except BaseException as exc:
         try:

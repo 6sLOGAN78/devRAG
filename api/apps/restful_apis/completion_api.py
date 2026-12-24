@@ -24,6 +24,12 @@ completion_bp = Blueprint("completion", __name__)
 logger = logging.getLogger(__name__)
 COMPLETIONS = "/api/v1/chat/completions"
 _ID = r"^[0-9a-f]{32}$"
+FINALISE_SECONDS = 30  # citation post-processing after the last token
+PERSIST_SECONDS = 20
+_LOCK_SECONDS = 10
+# Quart cancels a body that outlives ``response.timeout``, which would store the turn as stopped. The provider stream has its own
+# deadline, so the response also allows both lease renewals, post-processing, one save and one failed-save fallback (audit R1 L-04).
+_AFTER_STREAM_SECONDS = 2 * _LOCK_SECONDS + FINALISE_SECONDS + 2 * PERSIST_SECONDS + 5
 
 
 class CompletionBody(BaseModel):
@@ -75,7 +81,7 @@ async def _stream_body(
     settled = False
     stream_expires_at = time.monotonic() + deadline - 0.25
     try:
-        await run_blocking(DB_EXECUTOR, plan.lock.renew, timeout=10)
+        await run_blocking(DB_EXECUTOR, plan.lock.renew, timeout=_LOCK_SECONDS)
         if plan.empty:
             yield delta_frame(plan.session_id, plan.message_id, plan.empty_text)
         else:
@@ -90,16 +96,16 @@ async def _stream_body(
                         break
                     pieces.append(piece)
                     yield delta_frame(plan.session_id, plan.message_id, piece)
-        await run_blocking(DB_EXECUTOR, plan.lock.renew, timeout=10)
-        final = await run_blocking(PROVIDER_EXECUTOR, chat_turn_service.finalise, plan, "".join(pieces), timeout=deadline)
-        await run_blocking(DB_EXECUTOR, chat_turn_service.persist_complete, plan, final, timeout=20)
+        await run_blocking(DB_EXECUTOR, plan.lock.renew, timeout=_LOCK_SECONDS)
+        final = await run_blocking(PROVIDER_EXECUTOR, chat_turn_service.finalise, plan, "".join(pieces), timeout=FINALISE_SECONDS)
+        await run_blocking(DB_EXECUTOR, chat_turn_service.persist_complete, plan, final, timeout=PERSIST_SECONDS)
         settled = True
         yield final_frame(chat_turn_service.final_view(plan, final))
         yield DONE
     except Exception as exc:  # noqa: BLE001 - every failure ends the stream with one typed error frame
         typed = _typed_stream_error(exc, plan)
         try:
-            await run_blocking(DB_EXECUTOR, chat_turn_service.persist_failed, plan, "".join(pieces), timeout=20)
+            await run_blocking(DB_EXECUTOR, chat_turn_service.persist_failed, plan, "".join(pieces), timeout=PERSIST_SECONDS)
         except Exception as store_exc:  # noqa: BLE001 - persist_failed releases the lock itself; the frame contract still holds
             logger.error("failed turn not stored chat=%s session=%s error=%s", plan.chat_id, plan.session_id, type(store_exc).__name__)
         settled = True
@@ -109,7 +115,7 @@ async def _stream_body(
         if source is not None:
             asyncio.create_task(source.aclose())
         if not settled:
-            chat_turn_service.settle_later(chat_turn_service.persist_partial, plan, "".join(pieces))
+            chat_turn_service.settle_abandoned(plan, "".join(pieces))
 
 
 class _PrimedBody:
@@ -145,12 +151,9 @@ async def _stream_response(settings: Settings, principal: Any, body: dict[str, A
         source = chat_turn_service.events(plan)
         try:
             first = await asyncio.wait_for(anext(source, None), timeout=settings.chat.stream_deadline_seconds)
-        except ServiceError:
-            await run_blocking(DB_EXECUTOR, chat_turn_service.persist_failed, plan, "", timeout=20)
-            raise
-        except TimeoutError:
-            await run_blocking(DB_EXECUTOR, chat_turn_service.persist_failed, plan, "", timeout=20)
-            raise ServiceError(Kind.TIMEOUT, reasons.PROVIDER_TIMEOUT, "the provider did not answer in time") from None
+        except Exception as exc:  # noqa: BLE001 - any provider failure is stored as failed and answered with its typed error
+            await run_blocking(DB_EXECUTOR, chat_turn_service.persist_failed, plan, "", timeout=PERSIST_SECONDS)
+            raise _typed_stream_error(exc, plan) from None
         except BaseException:
             chat_turn_service.settle_later(chat_turn_service.persist_partial, plan, "")
             raise
@@ -161,7 +164,7 @@ async def _stream_response(settings: Settings, principal: Any, body: dict[str, A
         content_type="text/event-stream; charset=utf-8",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-    response.timeout = settings.chat.stream_deadline_seconds
+    response.timeout = settings.chat.stream_deadline_seconds + _AFTER_STREAM_SECONDS
     return response
 
 
