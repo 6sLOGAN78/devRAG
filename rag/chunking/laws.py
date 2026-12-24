@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 import re
 
-from rag.chunking.paper import section_chunks
+from rag.chunking.paper import section_chunks, text_lines
 
 _CHINESE = re.compile(r"^第[零〇一二三四五六七八九十百千万萬两兩0-9]+([章节節条條项項款])(?:\s+[^\n]{1,120})?$")
 _ENGLISH = re.compile(r"^(Chapter|Section|Article|Item)\s+(?:[0-9]+(?:\.[0-9]+)*|[IVXLCDM]+)(?:[.:]?\s+[^\n]{1,120})?$", re.I)
@@ -18,9 +18,8 @@ class LawsConfig:
 def chunk(blocks, cfg: LawsConfig):
     def structure():
         for original in blocks:
-            lines = original.text.splitlines() if original.kind == "text" else [original.text]
-            for text in lines:
-                yield from classify(replace(original, text=text))
+            for line in text_lines(original) if original.kind == "text" else [original]:
+                yield from classify(line)
 
     def classify(block):
         text = block.text.strip()

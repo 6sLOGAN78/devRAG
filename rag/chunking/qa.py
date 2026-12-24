@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 
 from rag.chunking.errors import ChunkTooLong, InvalidPair
+from rag.chunking.sources import JoinedBlocks, evidence
 from rag.chunking.types import Chunk
 from rag.nlp.token_count import count_tokens
 from rag.parsers.records import MAX_RECORDS, scalar_text
@@ -32,22 +33,26 @@ def _record_pair(record):
 
 
 def _text_pairs(blocks):
-    text = "\n\n".join(b.text for b in blocks)
+    """Each pair's text, its question, and the blocks it was read from."""
+    joined = JoinedBlocks(blocks, "\n\n")
+    text = joined.text
     if len(text.encode()) > 100 * 1024 * 1024:
         raise ChunkTooLong()
     source, question, answer = [], [], None
     count = 0
+    position = began = 0  # offsets of the current line and of the current pair
     for line in [part + "\n" for part in text.split("\n")[:-1]] + ([text.rsplit("\n", 1)[-1]] if not text.endswith("\n") else []):
+        here, position = position, position + len(line)
         match = _MARKER.fullmatch(line.rstrip("\r\n"))
         if match and match[1].casefold() in QUESTIONS:
             if source:
                 if not question or answer is None or not "".join(answer).strip():
                     raise InvalidPair()
-                yield "".join(source), "".join(question).strip()
+                yield "".join(source), "".join(question).strip(), joined.within(began if count else 0, here)
                 count += 1
                 if count >= MAX_RECORDS:
                     raise InvalidPair()
-            source, question, answer = [line], [match[2] + "\n"], None
+            source, question, answer, began = [line], [match[2] + "\n"], None, here
         elif match:
             if not source or answer is not None or not "".join(question).strip():
                 raise InvalidPair()
@@ -61,7 +66,7 @@ def _text_pairs(blocks):
             (question if answer is None else answer).append(line)
     if not source or not "".join(question).strip() or answer is None or not "".join(answer).strip():
         raise InvalidPair()
-    yield "".join(source), "".join(question).strip()
+    yield "".join(source), "".join(question).strip(), joined.within(began if count else 0, len(text))
 
 
 def chunk(blocks, cfg: QAConfig):
@@ -73,19 +78,9 @@ def chunk(blocks, cfg: QAConfig):
             raise InvalidPair()
         pairs = [(block.text, _record_pair(block.record), [block]) for block in blocks]
     else:
-        pairs = [(text, question, blocks) for text, question in _text_pairs(blocks)]
+        pairs = list(_text_pairs(blocks))
     for index, (text, question, source) in enumerate(pairs):
         tokens = count_tokens(text)
         if tokens > cfg.max_tokens:
             raise ChunkTooLong()
-        yield Chunk(
-            text,
-            tuple(box for block in source for box in block.boxes),
-            {p: s for block in source for p, s in block.page_sizes.items()},
-            tokens,
-            index,
-            tables=tuple(block.table for block in source if block.table is not None),
-            image_ids=tuple(dict.fromkeys(i for block in source for i in block.image_ids)),
-            source_lines=tuple(block.line_range for block in source if block.line_range is not None),
-            question=question,
-        )
+        yield Chunk(text, token_num=tokens, index=index, question=question, **evidence(source))

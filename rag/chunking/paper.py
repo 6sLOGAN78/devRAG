@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import re
 
 from rag.chunking.errors import ChunkTooLong
+from rag.chunking.sources import JoinedBlocks, evidence, line_of
 from rag.chunking.types import Chunk
 from rag.nlp.token_count import count_tokens, split_at_tokens
 from rag.parsers.sections import Section
@@ -34,13 +35,22 @@ def _heading(block):
     return text, min(level, 6)
 
 
+def text_lines(block):
+    """One block per non-empty line, each with its own source line when the block has one line range per line."""
+    if not block.text.strip() and (block.image_ids or block.assets):
+        yield block  # a figure has no lines, but its image must stay referenced
+        return
+    lines = block.text.splitlines()
+    for number, line in enumerate(lines):
+        if line.strip():
+            yield replace(block, text=line, line_range=line_of(block, number, number, len(lines)))
+
+
 def _lines(blocks):
     for block in blocks:
         # PDF text runs may contain a heading and body in the same block.
         if block.kind == "text" and "\n" in block.text:
-            for line in block.text.splitlines():
-                if line.strip():
-                    yield replace(block, text=line)
+            yield from text_lines(block)
         else:
             yield block
 
@@ -62,7 +72,9 @@ def section_chunks(blocks, cfg, heading_of):
         labels = tuple(title for title, _ in parents)
         prefix = "\n".join(labels)
         prefix = prefix + "\n" if prefix else ""
-        body = "\n".join(b.text for b in items if heading_of(b) is None)
+        titles = [b for b in items if heading_of(b) is not None]
+        joined = JoinedBlocks(b for b in items if heading_of(b) is None)
+        body = joined.text
         limit = max(1, min(cfg.chunk_token_num, 8191))
         budget = limit - count_tokens(prefix)
         if budget < 1:
@@ -71,19 +83,15 @@ def section_chunks(blocks, cfg, heading_of):
         while budget > 1 and any(count_tokens(prefix + part) > limit for part in pieces):
             budget -= 1
             pieces = split_at_tokens(body, budget)
-        for part in pieces:
+        for number, (part, own) in enumerate(zip(pieces, joined.split(pieces), strict=True)):
             text = prefix + part
             if not text.strip():
                 continue
             tokens = count_tokens(text)
             if tokens > limit:
                 raise ChunkTooLong()
-            yield Chunk(text, tuple(box for b in items for box in b.boxes),
-                        {p: size for b in items for p, size in b.page_sizes.items()}, tokens, index,
-                        tables=tuple(b.table for b in items if b.table is not None),
-                        image_ids=tuple(dict.fromkeys(i for b in items for i in b.image_ids)),
-                        source_lines=tuple(dict.fromkeys(b.line_range for b in items if b.line_range is not None)),
-                        sections=(Section(labels),))
+            source = evidence([*titles, *own] if number == 0 else own)
+            yield Chunk(text, token_num=tokens, index=index, sections=(Section(labels),), **source)
             index += 1
 
     for block in blocks:

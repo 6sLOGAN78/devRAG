@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from rag.chunking.errors import ChunkTooLong
+from rag.chunking.sources import JoinedBlocks, evidence
 from rag.chunking.types import Chunk
 from rag.nlp.token_count import count_tokens, split_at_tokens
 from rag.parsers.sections import Section
@@ -29,7 +30,9 @@ def chunk(blocks, cfg: BookConfig):
             return
         prefix = "\n".join(section.path)
         prefix = prefix + "\n" if prefix else ""
-        body = "\n".join(block.text for block in group if block.kind != "heading")
+        titles = [block for block in group if block.kind == "heading"]
+        joined = JoinedBlocks(block for block in group if block.kind != "heading")
+        body = joined.text
         if not body.strip() and not prefix:
             return
         limit = max(1, min(cfg.chunk_token_num, HARD_CONTEXT))
@@ -43,19 +46,13 @@ def chunk(blocks, cfg: BookConfig):
             while budget > 1 and any(count_tokens(prefix + part) > limit for part in pieces):
                 budget -= 1
                 pieces = split_at_tokens(body, budget)
-        for part in pieces:
+        for number, (part, own) in enumerate(zip(pieces, joined.split(pieces), strict=True)):
             text = prefix + part
             tokens = count_tokens(text)
             if tokens > HARD_CONTEXT or (not atomic and tokens > limit):
                 raise ChunkTooLong()
-            yield Chunk(
-                text, tuple(box for b in group for box in b.boxes),
-                {p: size for b in group for p, size in b.page_sizes.items()}, tokens, index,
-                tables=tuple(b.table for b in group if b.table is not None),
-                image_ids=tuple(dict.fromkeys(i for b in group for i in b.image_ids)),
-                source_lines=tuple(b.line_range for b in group if b.line_range is not None),
-                sections=(section,),
-            )
+            source = evidence([*titles, *own] if number == 0 else own)
+            yield Chunk(text, token_num=tokens, index=index, sections=(section,), **source)
             index += 1
 
     for block in blocks:
