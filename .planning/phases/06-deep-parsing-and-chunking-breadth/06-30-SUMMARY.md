@@ -19,7 +19,7 @@ All five roadmap criteria have automated evidence, real-service evidence where t
 ## Found and fixed while closing
 
 - Highlight outlines covered small text.
-- A "not found" answer was given a source (R-279). The fix has unit tests and was not repeated against a real model.
+- A "not found" answer was given a source (R-300). The fix has unit tests and was not repeated against a real model.
 
 ## Spending
 

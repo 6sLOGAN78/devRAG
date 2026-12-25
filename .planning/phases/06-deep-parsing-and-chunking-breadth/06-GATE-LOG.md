@@ -125,4 +125,4 @@ Docker reclaimed 10.85 GB of unused build cache. Container IDs, tagged images an
 | Python unit; web unit | 2,948 passed, 8 skipped; 2,248 passed |
 | `PHASE6_GATE=1` records and traceability; CI; OpenAPI; security and async lint | 10 passed; 7/7; current; passed |
 
-The first run of the 577-test half failed in many places because the host disk filled to 94 MB free. It was stopped and rerun in full after space was freed. The full integration suite (1,028 passed) ran before the citation (R-279) and highlight fixes; afterwards the 24 chat integration tests passed. Go code did not change and Go tests were not rerun. A clean image build from the Dockerfiles was not done.
+The first run of the 577-test half failed in many places because the host disk filled to 94 MB free. It was stopped and rerun in full after space was freed. The full integration suite (1,028 passed) ran before the citation (R-300) and highlight fixes; afterwards the 24 chat integration tests passed. Go code did not change and Go tests were not rerun. A clean image build from the Dockerfiles was not done.

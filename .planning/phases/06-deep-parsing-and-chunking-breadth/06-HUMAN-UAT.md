@@ -36,4 +36,4 @@ Two questions about `layout-two-column.pdf`, answered by `openai/gpt-4o-mini` th
 | How much did Bravo Orchard harvest, and how many berths did Charlie Harbor open? | Bravo Orchard harvested 9100 kilograms. [source 1] Charlie Harbor opened 52 berths. [source 1] |
 | Who is the head gardener at Bravo Orchard? | I could not find it. [source 1] |
 
-The source on the second answer was wrong: the app's fallback added it. Fixed under R-279 with unit tests; not repeated against the real model.
+The source on the second answer was wrong: the app's fallback added it. Fixed under R-300 with unit tests; not repeated against the real model.
