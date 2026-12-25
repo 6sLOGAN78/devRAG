@@ -192,10 +192,6 @@ def create_app(runtime: OCRRuntime, token: str, *, max_bytes: int = 100 * 1024 *
     async def document_info():
         return await execute("info")
 
-    @app.post("/v1/document/pages")
-    async def document_pages():
-        return await execute("pages")
-
     @app.post("/v1/page-image")
     async def page_image():
         return await execute("page-image")

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 6 local and selected live evidence advanced. Remaining configured cloud parser services, continuous live OpenDataLoader journey, and final human acceptance are open.
-last_updated: "2026-12-20"
-last_activity: 2026-12-20 -- Phase 6 real vision, enrichment, RAPTOR, résumé, cited answers and hybrid retrieval passed
+stopped_at: Phase 6 closed with one open check, the live Mistral OCR call (R-261). Phase 7 continues in its own worktree.
+last_updated: "2026-12-25"
+last_activity: 2026-12-25 -- Phase 6 closed; Mistral is the only cloud OCR service
 progress:
   total_phases: 8
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 176
-  completed_plans: 173
-  percent: 98
+  completed_plans: 176
+  percent: 100
 ---
 
 # Project State
@@ -21,18 +21,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-05)
 
 **Core value:** A user can upload a document into a knowledge base and get an accurate, cited answer to a question about it, end-to-end through the real pipeline (parse, chunk, embed, index, hybrid retrieve, rerank, generate), with no mocked stages.
-**Current focus:** Phase 6 remaining real optional backend verification and final exit gate.
+**Current focus:** Phase 7, in its own worktree. Phase 6 has one open check: a live Mistral OCR call.
 
 ## Current Position
 
-Phase: 6 (deep-parsing-and-chunking-breadth) — EXECUTING
-Plan: 28 of 30. Plans 01–27 are functionally complete.
-Status: Plans 06-28 and 06-29 passed local verification. Actual OpenRouter figure/picture/DOCX captions, enrichment, RAPTOR, résumé, and cited answers passed, including real BGE-M3 embeddings and local TEI reranking. Tencent LKEAP, SoMark, PaddleOCR, Mistral, the continuous OpenDataLoader journey, real PPTX caption confirmation and final acceptance remain open.
+Phase: 6 (deep-parsing-and-chunking-breadth) — COMPLETE, one live check open
+Plan: 30 of 30.
+Status: Tencent, SoMark and hosted PaddleOCR were removed at the user's request (R-259). The continuous OpenDataLoader run and the real PPTX caption passed. The user accepted the screenshots, answers and Chinese wording. Live Mistral OCR was refused by the provider and is deferred.
 Prior checks: All six Phase 5 UAT checks are complete. The user accepted Phase 5 and its validation exceptions on December 11, 2026. The user accepted the Phase 4 PDF page cap and shared text-block highlights. All three Phase 4 clean-room runs passed and B-36 is resolved.
-Current checkpoint: `06-GATE-LOG.md` records 585 Phase 6 local passes, full unit and web passes, and the selected real checks. The new $1 / six-parser approval has $0.578 reserved, $0.01145779 reported successful spend, 2/6 new parser submissions, and 6/6 vision requests. Historical 9/8 parser exception retained.
-Last activity: 2026-12-20. Reclaimed Docker build cache, verified OpenDataLoader against a real one-page PDF and replayed the result through the worker. Restored existing Docker services, fixed invalid vision registration PNG and implemented opt-in Office image captions. Rebuilt app and worker with healthy regular Compose profiles. All 1,017 ordinary E2E and 57 local ingress tests passed. The sustained executor gate passed after all 1,017 ordinary E2E tests on one worker with DEV_EXECUTOR_MEM_LIMIT=768m in local docker/.env (382.6 MiB peak). An unmetered Models save failed outside the relay. No incremental charge appeared in the key report. See 06-GATE-LOG.md before any further live run.
+Current checkpoint: `06-GATE-LOG.md` and `06-30-SUMMARY.md`.
+Last activity: 2026-12-25. Phase 6 closed. The work is on branch `feat/mistral-only-cloud-ocr`.
 
-Progress: 173 of 176 currently planned execution plans functionally complete. Phase 6 is at 27 of 30.
+Progress: 176 of 176 currently planned execution plans complete. Phase 6 is at 30 of 30.
 
 ## Performance Metrics
 
@@ -261,7 +261,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 Last session: 2026-12-20
 Stopped at: Real OpenRouter vision, enrichment, résumé, RAPTOR and cited-answer checks passed. The approved OpenDataLoader 2.6.0 offline conversion and separate Chrome-to-index replay passed. Cloud provider endpoints remain missing. The separate live packet is approved and its retained ledger is current; the approved vision cap is exhausted.
-Resume file: .planning/phases/06-deep-parsing-and-chunking-breadth/06-29-CHECKPOINT.md
+Resume file: .planning/phases/06-deep-parsing-and-chunking-breadth/06-30-SUMMARY.md
 
 2026-10-27 full-access resume: B-39/B-40 conditions no longer reproduce. Project guard confirms existing containers belong to this checkout; all devrag services are healthy. Approved BGE model/revision, AVX2, 3 GiB and cpuset 0,2,4,6 verified. Final row runs in durable 05-RERANK-RECOVERY.log with 05-RERANK-BGE-RECOVERY.samples.json per repetition. Full unit suite runs separately on cores 8–15 in 05-UNIT-RECOVERY.log. No paid inference repeated.
 

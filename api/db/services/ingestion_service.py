@@ -45,7 +45,6 @@ from common.ratelimit import FixedWindowLimiter, RateLimited, RateLimitUnavailab
 from common.settings import Settings
 from rag.chunking.factory import available as chunker_available
 from rag.parsers.router import parseable
-from rag.parsers.types import CLOUD_PDF_BACKENDS
 from rag.queue.factory import get_queue
 from rag.queue.queue_base import QueueUnavailable, TaskQueue
 from rag.utils.es_conn import get_doc_store
@@ -171,9 +170,6 @@ def _check_all(settings: Settings, visible: VisibleDataset, documents: Sequence[
     for doc in documents:
         if not chunker_available(doc.parser_id):
             raise ServiceError(Kind.INVALID, reasons.CHUNKER_UNAVAILABLE, "this chunking method is not available yet")
-    for doc in documents:
-        if (doc.suffix or "").lower() == "pdf" and not settings.deepdoc.pdf_backend_allowed((doc.parser_config or {}).get("layout_recognize"), visible.scope.tenant_id):
-            raise ServiceError(Kind.CONFLICT, reasons.PDF_BACKEND_NOT_ALLOWED, "this workspace may not use the chosen paid PDF parser")
     if visible.dataset.embd_id not in embedding_dimensions(visible.scope.tenant_id):
         raise ServiceError(Kind.CONFLICT, reasons.MODEL_UNAVAILABLE, "the embedding model of this dataset is no longer available")
     for doc in documents:
@@ -187,8 +183,7 @@ def _page_ranges(settings: Settings, storage: Storage, doc: Document) -> list[tu
     config = doc.parser_config or {}
     is_pdf = (doc.suffix or "").lower() == "pdf"
     selected = config.get("pages") if is_pdf else None
-    cloud_pdf = is_pdf and config.get("layout_recognize") in CLOUD_PDF_BACKENDS
-    if cloud_pdf or getattr(doc, "parser_id", "naive") in {"one", "paper", "laws", "resume"}:
+    if getattr(doc, "parser_id", "naive") in {"one", "paper", "laws", "resume"}:
         from rag.parsers.page_selection import selected_ranges
 
         bounds = (0, total if total is not None else 1_000_000)

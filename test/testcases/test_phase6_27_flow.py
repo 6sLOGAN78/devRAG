@@ -1,6 +1,6 @@
-"""A member selects a configured PaddleOCR or Mistral OCR model in Chrome and the worker indexes OCR-derived chunks (plan 06-27).
+"""A member selects a configured Mistral OCR model in Chrome and the worker indexes OCR-derived chunks (plan 06-27).
 
-The providers are the loopback fake from ``test.helpers.fake_provider`` (served to the dockerised app over the dev host alias): the other end
+The provider is the loopback fake from ``test.helpers.fake_provider`` (served to the dockerised app over the dev host alias): the other end
 of the wire, never a stub of devRag code. No real provider is called and no real credential exists. Cases that would need a real provider
 belong to plan 06-30 and are marked ``live_model``.
 """
@@ -24,7 +24,7 @@ from test.testcases.test_spa_ingestion_browser import Scene, _press
 pytestmark = pytest.mark.e2e
 
 KEY = "-".join(("ocr", "flow", "key", "0001"))
-CASES = [("mistral", "Mistral", "mistral-ocr-2505", "/v1/ocr"), ("paddleocr", "PaddleOCR", "PP-StructureV3", "/api/v2/ocr/jobs")]
+CASES = [("mistral", "Mistral", "mistral-ocr-2505", "/v1/ocr")]
 
 
 def _save_ocr(ingress, owner, fake, provider, model):
@@ -62,8 +62,6 @@ def test_member_selects_ocr_model_and_worker_indexes_ocr_chunks(ingress, backend
                 _press(browser, "document-more")
                 _press(browser, "document-menu-chunking")
                 browser.wait_for(f"!!document.querySelector('[data-testid=field-pdf-backend] option[value={backend}]')", f"{backend} offered")
-                other = "paddleocr" if backend == "mistral" else "mistral"
-                assert not browser.evaluate(f"!!document.querySelector('[data-testid=field-pdf-backend] option[value={other}]')")
                 _choose(browser, "field-pdf-backend", backend)
                 browser.wait_for("!!document.querySelector('[data-testid=field-ocr-model]')", "OCR model selector")
                 assert browser.evaluate("[...document.querySelectorAll('[data-testid=field-ocr-model] option')].map(o=>o.value)") == ["", composite]
@@ -86,10 +84,7 @@ def test_member_selects_ocr_model_and_worker_indexes_ocr_chunks(ingress, backend
             ledgers = [json.loads(raw) if isinstance(raw, str) else raw for (raw,) in records]
             assert any(entry.get("layout_backend") == backend for entry in ledgers), ledgers
             boxes = [box for chunk in chunks for box in chunk["positions"]]
-            if backend == "paddleocr":  # scaled from the fake's 1190 x 1684 pixel canvas into 595 x 842 points
-                assert boxes and all(0 <= b["x0"] < b["x1"] <= 595 and 0 <= b["top"] < b["bottom"] <= 842 for b in boxes)
-            else:
-                assert boxes == []  # Mistral returns no text geometry and none is invented
+            assert boxes == []  # Mistral returns no text geometry and none is invented
     finally:
         accounts.cleanup()
 
@@ -116,7 +111,7 @@ def test_without_a_configured_ocr_model_the_choice_is_not_offered_and_the_refusa
             wait_run(ingress, owner, dataset, doc["id"], "4", timeout=120)
             assert chunk_texts(api, ingress, owner.token, dataset, doc["id"]) == []
             assert "model_unavailable" in str(doc_row(ingress, owner, dataset, doc["id"]))
-            assert not [r for r in fake.requests if r.path in {"/v1/ocr", "/api/v2/ocr/jobs"}]
+            assert not [r for r in fake.requests if r.path == "/v1/ocr"]
     finally:
         accounts.cleanup()
 
@@ -142,7 +137,7 @@ def test_another_workspaces_ocr_model_cannot_be_selected(ingress):
 
 
 @pytest.mark.live_model
-@pytest.mark.parametrize(("backend", "provider"), [("mistral", "Mistral"), ("paddleocr", "PaddleOCR")])
+@pytest.mark.parametrize(("backend", "provider"), [("mistral", "Mistral")])
 def test_real_provider_ocr_of_a_pdf_page(ingress, backend, provider):
     """Owned by plan 06-30 and NOT run in 06-27: it needs a real credential, the provider's real endpoint and an approved probe budget.
 

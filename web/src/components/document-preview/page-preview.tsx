@@ -210,7 +210,7 @@ export function PagePreview({ datasetId, docId, name, pages, page, onPageChange,
               ref={index === 0 ? firstBox : undefined}
               data-testid="preview-box"
               aria-hidden="true"
-              className="absolute rounded-sm border-2 border-primary bg-primary/15"
+              className="absolute rounded-sm bg-primary/15 outline outline-1 outline-offset-1 outline-primary"
               style={{ left: style.left, top: style.top, width: style.width, height: style.height, minWidth: `${MIN_BOX_PX}px`, minHeight: `${MIN_BOX_PX}px`, pointerEvents: "none" }}
             />
           ))}

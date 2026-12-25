@@ -118,3 +118,26 @@ def test_canonicalise_treats_oversized_markers_as_out_of_range(raw, count, wante
 
 def test_valid_indices_ignores_oversized_markers():
     assert valid_indices(f"a ##{_HUGE}$$ b ##1$$", 3) == [1]
+
+
+@pytest.mark.parametrize("sentence", [
+    "I could not find it.", "I'm sorry, I couldn’t find that.", "I was unable to find the head gardener.",
+    "The document does not mention warranties.", "The provided information doesn't contain the answer.",
+    "提供的资料中没有找到产假的相关信息。", "抱歉，我找不到答案。", "文档未提及保修。",
+])
+def test_a_sentence_saying_nothing_was_found_gets_no_source(sentence):
+    result = insert_citations(sentence, {0: [1, 0, 0]}, lambda texts: [[1.0, 0.0, 0.0] for _ in texts])
+    assert result.text == sentence and result.inserted is False
+
+
+@pytest.mark.parametrize("sentence", [
+    "The plan does not include dental cover.", "Divers could not find the wreck in 1920.", "该计划不包含牙科。", "潜水员没有找到沉船。",
+])
+def test_a_negative_fact_from_the_source_still_gets_its_source(sentence):
+    result = insert_citations(sentence, {0: [1, 0, 0]}, lambda texts: [[1.0, 0.0, 0.0] for _ in texts])
+    assert result.text == f"{sentence}##0$$"
+
+
+def test_only_the_found_part_of_a_mixed_answer_is_cited():
+    result = insert_citations("alpha fact. I could not find the rest.", {0: [1, 0, 0]}, lambda texts: [[1.0, 0.0, 0.0] for _ in texts])
+    assert result.text == "alpha fact.##0$$ I could not find the rest."

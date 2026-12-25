@@ -1,7 +1,7 @@
 import { parserBackendsPath } from "@/constants/api-paths";
 import { request } from "./http";
 
-export const EXTERNAL_PDF_BACKENDS = ["docling", "mineru", "tcadp", "somark", "opendataloader", "figure"] as const;
+export const EXTERNAL_PDF_BACKENDS = ["docling", "mineru", "opendataloader", "figure"] as const;
 export type ExternalPdfBackend = (typeof EXTERNAL_PDF_BACKENDS)[number];
 
 /** The PDF parsers the workspace may use, reduced to the names this client knows. */

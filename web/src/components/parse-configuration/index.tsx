@@ -12,14 +12,14 @@ import { EXTERNAL_PDF_BACKENDS, type ExternalPdfBackend } from "@/services/parse
 import type { ModelView } from "@/services/model-service";
 
 /** The OCR backends of the PDF parser and the provider that serves each one. */
-export const OCR_BACKENDS = { paddleocr: "PaddleOCR", mistral: "Mistral" } as const;
+export const OCR_BACKENDS = { mistral: "Mistral" } as const;
 export type OcrBackend = keyof typeof OCR_BACKENDS;
 const isOcrBackend = (value: unknown): value is OcrBackend => typeof value === "string" && value in OCR_BACKENDS;
 
 export interface ParseConfigurationProps {
   control: Control<ChunkFormInput>;
   availableBackends?: readonly ExternalPdfBackend[];
-  /** The workspace's OCR models. A PaddleOCR or Mistral choice is offered only while one of that provider is configured. */
+  /** The workspace's OCR models. The Mistral choice is offered only while a Mistral model is configured. */
   ocrModels?: readonly ModelView[];
   disabled?: boolean;
   wholeDocument?: boolean;

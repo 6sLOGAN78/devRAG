@@ -46,7 +46,7 @@ def _retain_reservations(path: Path, stream) -> None:
 
 
 def reserve(path: Path, kind: str, amount: int, label: str) -> str:
-    caps = {"vision": 6, "chat_class": 20, "parser": 6, "embedding": 12}
+    caps = {"vision": 9, "chat_class": 20, "parser": 8, "embedding": 12}
     if kind not in caps or type(amount) is not int or amount < 0:
         raise BudgetRefused("invalid reservation")
     path.parent.mkdir(exist_ok=True)
@@ -90,10 +90,10 @@ def record_result(path: Path, request_id: str, status: int, usage: dict, refusal
 def check_approval(approval: dict) -> None:
     model = approval.get("model_candidate", {})
     embedding = approval.get("embedding_candidate", {})
-    if (approval.get("status"), approval.get("max_usd"), approval.get("additional_parser_submissions")) != ("approved", 1, 6):
+    if (approval.get("status"), approval.get("max_usd"), approval.get("additional_parser_submissions")) != ("approved", 1, 8):
         raise BudgetRefused("Phase 6 approval does not match the live allowance")
     expected_model = {"model": MODEL, "provider": "OpenAI", "context_tokens": 128000, "vision_max_output_tokens": 256,
-                      "chat_max_output_tokens": 4096, "chat_class_calls": 20, "vision_calls": 6,
+                      "chat_max_output_tokens": 4096, "chat_class_calls": 20, "vision_calls": 9,
                       "max_prompt_usd_per_million": 0.16, "max_completion_usd_per_million": 0.61,
                       "reserve_usd_per_request": RESERVATION / 1e9}
     expected_embedding = {"model": EMBED_MODEL, "provider": "DeepInfra", "endpoint": "deepinfra/fp32", "context_tokens": 8192,

@@ -299,6 +299,13 @@ describe("PagePreview page area (UI-16)", () => {
 });
 
 describe("PagePreview boxes (UI-16, R-164)", () => {
+  it("outlines a box outside its edges, so a short line of text stays readable", async () => {
+    show({ selection: selection([box(1)]) });
+    const drawn = await screen.findByTestId("preview-box");
+    expect(drawn.className).not.toMatch(/(^|\s)border(-|\s|$)/);
+    expect(drawn).toHaveClass("outline", "outline-1", "outline-offset-1");
+  });
+
   it("draws the selected chunk's boxes on the shown page in percent, hidden from assistive technology and inert", async () => {
     show({ selection: selection([box(1)]) });
     const drawn = await screen.findByTestId("preview-box");

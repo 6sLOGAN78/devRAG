@@ -21,4 +21,19 @@ Screenshot paths are under `output/playwright/phase6-review/`; refreshed local c
 4. Real enrichment and two-level RAPTOR with original leaves passed.
 5. DeepDoc native processing is offloaded from the worker, and the five-repeat timing and memory guard and the real mixed-PDF end-to-end path passed.
 
-Tencent, SoMark, PaddleOCR and Mistral evidence remains open. OpenDataLoader passed an isolated real conversion and separate application replay. No phase acceptance or requirement checkbox is inferred from this review.
+Tencent, SoMark and PaddleOCR were withdrawn on 2026-12-25 (R-259). Live Mistral evidence remains open; the user deferred it on 2026-12-25. OpenDataLoader passed an isolated real conversion and separate application replay. No phase acceptance or requirement checkbox is inferred from this review.
+
+## User review, December 25, 2026
+
+The user viewed four refreshed screenshots and accepted them: `scan-page2-highlight.png` (OCR text and highlight), `layout-columns-highlight.png` (reading order, header and footer removal, highlight), `structured-table-and-crop.png` (rebuilt table) and `raptor-original-citation.png` (summary opened to its original passage). Later the same day the user also accepted the answer quality, based on the two real answers below, and the Phase 6 Chinese wording, based on a five-row sample with a link to the full text.
+
+### Real answers for review
+
+Two questions about `layout-two-column.pdf`, answered by `openai/gpt-4o-mini` through the running app. All 20 approved chat calls are now used.
+
+| Question | Answer |
+|---|---|
+| How much did Bravo Orchard harvest, and how many berths did Charlie Harbor open? | Bravo Orchard harvested 9100 kilograms. [source 1] Charlie Harbor opened 52 berths. [source 1] |
+| Who is the head gardener at Bravo Orchard? | I could not find it. [source 1] |
+
+The source on the second answer was wrong: the app's fallback added it. Fixed under R-279 with unit tests; not repeated against the real model.

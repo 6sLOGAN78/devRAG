@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Models, Knowledge Bases and Upload** - Tenants configure a real model provider, create datasets backed by a real index, and upload documents to object storage (completed 2026-10-10)
 - [x] **Phase 4: Ingestion Pipeline** - Uploaded documents are parsed, chunked, embedded and indexed by a reliable background worker with live progress (implemented 2026-10-19, verified 2026-12-12)
 - [x] **Phase 5: Retrieval and Cited Chat (Core Value Gate)** - A question about an uploaded document yields a streamed, cited answer in the UI with no mocked stage
-- [ ] **Phase 6: Deep Parsing and Chunking Breadth** - Layout analysis, OCR, table recognition, every documented file type and chunker, LLM enrichment and RAPTOR
+- [x] **Phase 6: Deep Parsing and Chunking Breadth** - Layout analysis, OCR, table recognition, every documented file type and chunker, LLM enrichment and RAPTOR
 - [ ] **Phase 7: Agents and Workflows** - Users build, run and debug agent workflows on a canvas, with tools, sandboxed code and webhook triggers
 - [ ] **Phase 8: Go Surface, CLI, Integrations, Billing and Production Deployment** - CLI, admin, search bots, MCP server, channels, connectors, metered billing, Infinity engine and the production image
 
@@ -669,16 +669,16 @@ Scope notes: this is the PROJECT.md Core Value. No Phase 6, 7 or 8 work starts u
 - [x] 06-26-PLAN.md — Select Docling or MinerU parsing (functional journey verified; 9/8 local parser budget deviation carried to final gate)
 **Wave 27** *(blocked on Wave 26 completion and accepted06-01 snapshot)*
 
-- [ ] 06-27-PLAN.md — Select PaddleOCR or Mistral OCR models
+- [x] 06-27-PLAN.md — Select PaddleOCR or Mistral OCR models (PaddleOCR withdrawn, R-259; live Mistral check open)
 **Wave 28** *(blocked on Wave 27 completion and accepted06-01 snapshot)*
 
-- [ ] 06-28-PLAN.md — Select Tencent ADP or SoMark parsing
+- [x] 06-28-PLAN.md — Select Tencent ADP or SoMark parsing (withdrawn by the user and removed, R-259)
 **Wave 29** *(blocked on Wave 28 completion and accepted06-01 snapshot)*
 
-- [ ] 06-29-PLAN.md — Select OpenDataLoader and figure-focused parsing
+- [x] 06-29-PLAN.md — Select OpenDataLoader and figure-focused parsing
 **Wave 30** *(blocked on Wave 29 completion and accepted06-01 snapshot)*
 
-- [ ] 06-30-PLAN.md — Prove the complete rich-document path and close the gate
+- [x] 06-30-PLAN.md — Prove the complete rich-document path and close the gate
 
 **Cross-cutting constraints:** Only authorized sources and approved models/assets are used; errors remain typed with no silent fallback. Preserve explicit geometry, current source-leaf visibility, exact package/budget approval and previous paid evidence. Shared factory/config/record writers execute sequentially. No staging, commits or requirement checkbox edits.
 
@@ -780,6 +780,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Ph
 | 3. Models, Knowledge Bases and Upload | 31/31 | Complete | 2026-10-10 |
 | 4. Ingestion Pipeline | 35/35 | Complete; three clean-room passes with an adjusted runner (R-262, R-263) | 2026-12-12 |
 | 5. Retrieval and Cited Chat (Core Value Gate) | 28/28 | Passed with accepted validation exceptions | 2026-12-11 |
-| 6. Deep Parsing and Chunking Breadth | 27/30 | Executing; 06-27 OCR models passed (live provider gate open) | - |
+| 6. Deep Parsing and Chunking Breadth | 30/30 | Complete; live Mistral check open (R-261) | 2026-12-25 |
 | 7. Agents and Workflows | 0/24 | Planned | - |
 | 8. Go Surface, CLI, Integrations, Billing and Production Deployment | 0/TBD | Not started | - |

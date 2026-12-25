@@ -3,7 +3,8 @@
   "approved_at": "2026-12-20",
   "human_response": "Approve up to $1 and six additional parser submissions once the providers and costs are confirmed",
   "max_usd": 1,
-  "additional_parser_submissions": 6,
+  "additional_parser_submissions": 8,
+  "increases_approved_2026_12_25": [{"parser_from": 6, "parser_to": 7, "purpose": "Live Mistral OCR check"}, {"parser_from": 7, "parser_to": 8, "purpose": "One local OpenDataLoader run through the whole application, cost 0"}, {"vision_from": 6, "vision_to": 9, "purpose": "PowerPoint figure caption, at most 0.08 USD"}],
   "previous_parser_submissions": {
     "observed": 9,
     "approved": 8
@@ -19,7 +20,7 @@
     "max_prompt_usd_per_million": 0.16,
     "max_completion_usd_per_million": 0.61,
     "reserve_usd_per_request": 0.025,
-    "vision_calls": 6,
+    "vision_calls": 9,
     "pricing_checked_at": "2026-12-20",
     "pricing_source": "https://openrouter.ai/api/v1/models/openai/gpt-4o-mini/endpoints",
     "confirmed_prompt_usd_per_million": 0.15,

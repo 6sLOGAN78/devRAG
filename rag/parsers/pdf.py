@@ -7,24 +7,9 @@ from pathlib import Path
 from typing import Any
 
 from common.settings import Settings
-from rag.parsers.types import OPERATOR_PDF_BACKENDS, ParsedBlock, ParseLimits, ParseReport, SourceFile
+from rag.parsers.types import ParsedBlock, ParseLimits, ParseReport, SourceFile
 
-OCR_BACKENDS = frozenset({"paddleocr", "mistral"})
-# Drivers whose provider API has no page selection: they are sent only the task's pages, cut by DeepDoc (audit R2 CR-03). Mistral takes
-# a ``pages`` list and is billed for those only, so it keeps the whole document.
-_RANGE_UPLOAD_BACKENDS = frozenset({"paddleocr"})
-
-
-def _shift_pages(block: ParsedBlock, offset: int) -> ParsedBlock:
-    """Move a block from the cut document's page numbers back to the source document's."""
-    from dataclasses import replace
-
-    return replace(
-        block,
-        boxes=tuple(replace(box, page=box.page + offset) for box in block.boxes),
-        page_sizes={page + offset: size for page, size in block.page_sizes.items()},
-        assets=tuple(replace(asset, page=asset.page + offset) if asset.page is not None else asset for asset in block.assets),
-    )
+OCR_BACKENDS = frozenset({"mistral"})
 
 
 def _parse_with_ocr(source: SourceFile, report: ParseReport, backend: str, page_range: tuple[int, int] | None,
@@ -49,14 +34,7 @@ def _parse_with_ocr(source: SourceFile, report: ParseReport, backend: str, page_
     selected = set(range(max(0, start) + 1, min(total, end) + 1))
     if set(sizes) != set(range(1, total + 1)) or not selected:
         raise NativeUnavailable()
-    first, last = min(selected), max(selected)
-    if backend in _RANGE_UPLOAD_BACKENDS and (first, last) != (1, total):
-        content = DeepDocClient(settings.deepdoc).select_pages(source.path, first - 1, last)
-        offset = first - 1
-        local = ocr(content, {page - offset: sizes[page] for page in selected}, {page - offset for page in selected})
-        blocks = [_shift_pages(block, offset) for block in local]
-    else:
-        blocks = ocr(source.path.read_bytes(), sizes, selected)
+    blocks = ocr(source.path.read_bytes(), sizes, selected)
     text_bytes = sum(len(block.text.encode()) for block in blocks)
     if text_bytes > limit.max_text_bytes:
         raise FileTooLarge()
@@ -97,7 +75,7 @@ def parse(source: SourceFile, report: ParseReport, *, page_range: tuple[int, int
         from rag.parsers.deepdoc_client import DeepDocClient
 
         return iter(DeepDocClient(settings.deepdoc).parse(source, report, page_range=page_range, limits=limits, parser_config=parser_config))
-    if backend in ("figure", *OPERATOR_PDF_BACKENDS):
+    if isinstance(backend, str) and backend != "deepdoc":  # a named service, or a name this version no longer knows: never read it with another parser
         from rag.parsers.deepdoc_client import NativeUnavailable
 
         raise NativeUnavailable()

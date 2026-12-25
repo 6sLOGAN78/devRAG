@@ -67,14 +67,14 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **KB-07**: User can delete dataset(s) via `DELETE /api/v1/datasets`; documents, chunks, and the vector index are removed
 - [x] **KB-08**: Dataset stores `parser_config` JSON: `chunk_token_num`, `delimiter`, `pages`, `table_context_size`, `image_context_size`, layout-model toggle, auto-keyword count
 - [x] **KB-09**: Dataset stores avatar, language (default `English`), description, and status
-- [ ] **KB-10**: User can aggregate tags across datasets via `GET /datasets/tags/aggregation`
-- [ ] **KB-11**: User can list and delete tags of a dataset via `GET` / `DELETE /datasets/<dataset_id>/tags`
-- [ ] **KB-12**: User can fetch flattened metadata across datasets via `GET /datasets/metadata/flattened`
-- [ ] **KB-13**: User can read a dataset's auto-metadata configuration via `GET /datasets/<dataset_id>/metadata/config`
+- [x] **KB-10**: User can aggregate tags across datasets via `GET /datasets/tags/aggregation`
+- [x] **KB-11**: User can list and delete tags of a dataset via `GET` / `DELETE /datasets/<dataset_id>/tags`
+- [x] **KB-12**: User can fetch flattened metadata across datasets via `GET /datasets/metadata/flattened`
+- [x] **KB-13**: User can read a dataset's auto-metadata configuration via `GET /datasets/<dataset_id>/metadata/config`
 - [x] **KB-14**: User can view an ingestion summary for a dataset via `GET /datasets/<dataset_id>/ingestions/summary`
 - [x] **KB-15**: User can list ingestion logs and fetch one log via `GET /datasets/<dataset_id>/ingestions/<log_id>`
 - [x] **KB-16**: User can check embedding-model compatibility for a dataset via `POST /datasets/<dataset_id>/embedding/check`
-- [ ] **KB-17**: User can delete a derived index of a dataset by type via `DELETE /datasets/<dataset_id>/<index_type>` and trace it via `GET /datasets/<dataset_id>/artifacts/alteration`
+- [x] **KB-17**: User can delete a derived index of a dataset by type via `DELETE /datasets/<dataset_id>/<index_type>` and trace it via `GET /datasets/<dataset_id>/artifacts/alteration`
 - [ ] **KB-18**: User can run a retrieval test against a dataset with similarity threshold and vector/keyword weight controls
 - [x] **KB-19**: Dataset document counts and token/chunk totals are maintained
 
@@ -96,9 +96,9 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **DOC-14**: User can delete documents via `DELETE /api/v1/datasets/<dataset_id>/documents`; chunks are pruned from the index
 - [x] **DOC-15**: Deleting a document garbage-collects the blob only when no other `File2Document` row references it
 - [x] **DOC-16**: Documents can carry their own `parser_id` / `parser_config` overriding the dataset default
-- [ ] **DOC-17**: User can batch-update document metadata via `PATCH /datasets/<dataset_id>/documents/metadatas`
-- [ ] **DOC-18**: User can fetch an extracted image via `GET /documents/images/<image_id>`
-- [ ] **DOC-19**: User can fetch a generated artifact via `GET /documents/artifact/<filename>`
+- [x] **DOC-17**: User can batch-update document metadata via `PATCH /datasets/<dataset_id>/documents/metadatas`
+- [x] **DOC-18**: User can fetch an extracted image via `GET /documents/images/<image_id>`
+- [x] **DOC-19**: User can fetch a generated artifact via `GET /documents/artifact/<filename>`
 - [x] **DOC-20**: Documents have thumbnails
 - [x] **DOC-21**: User can preview a document's raw content
 - [x] **DOC-22**: User can query task status via `GET /v1/task/status/:task_id`
@@ -115,7 +115,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **STOR-06**: Local filesystem driver with path sanitization that blocks directory traversal
 - [ ] **STOR-07**: Azure Blob Storage driver
 - [x] **STOR-08**: Missing buckets are created on first write
-- [ ] **STOR-09**: Extracted images and table crops are stored under `{tenant_id}/{doc_id}/{img_id}.png` and `.../tables/{table_id}.png`
+- [x] **STOR-09**: Extracted images and table crops are stored under `{tenant_id}/{doc_id}/{img_id}.png` and `.../tables/{table_id}.png`
 - [x] **STOR-10**: Pre-signed download URLs with 3600s expiry
 - [x] **STOR-11**: Uploaded objects are stored under randomized UUID names
 
@@ -124,60 +124,60 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **PARSE-01**: File-type router dispatches each source file to its parser
 - [x] **PARSE-02**: PDF: extract native text spans with character bounding boxes
 - [x] **PARSE-03**: PDF: rasterize pages to images at zoom 3
-- [ ] **PARSE-04**: Layout analysis (DLA) detects regions labelled Text, Title, Figure, Figure caption, Table, Table caption, Header, Footer, Reference, Equation
-- [ ] **PARSE-05**: Text boxes are assigned to layout regions at overlap ratio >= 0.4; duplicates removed by IoU NMS; regions sorted into reading order
-- [ ] **PARSE-06**: OCR fallback (text detection plus recognition) runs when a page's text layer is missing or corrupt
-- [ ] **PARSE-07**: Table structure recognition reconstructs cropped tables into HTML `<table>`
-- [ ] **PARSE-08**: Headers and footers are filtered from chunk content
-- [ ] **PARSE-09**: DOCX parser: paragraphs, headings, embedded images, tables as HTML *(Python implementation in v1; Go mirror deferred to v2)* — *partly delivered in Phase 4 (R-160, D-27): paragraphs, headings and tables as HTML; embedded images are skipped and counted in the log; image handling moves to Phase 6*
+- [x] **PARSE-04**: Layout analysis (DLA) detects regions labelled Text, Title, Figure, Figure caption, Table, Table caption, Header, Footer, Reference, Equation
+- [x] **PARSE-05**: Text boxes are assigned to layout regions at overlap ratio >= 0.4; duplicates removed by IoU NMS; regions sorted into reading order
+- [x] **PARSE-06**: OCR fallback (text detection plus recognition) runs when a page's text layer is missing or corrupt
+- [x] **PARSE-07**: Table structure recognition reconstructs cropped tables into HTML `<table>`
+- [x] **PARSE-08**: Headers and footers are filtered from chunk content
+- [x] **PARSE-09**: DOCX parser: paragraphs, headings, embedded images, tables as HTML *(Python implementation in v1; Go mirror deferred to v2)* — *partial in Phase 4 (R-160, D-27), finished in Phase 6*
 - [x] **PARSE-10**: XLSX parser: sheets to HTML/Markdown tables with header-row context
-- [ ] **PARSE-11**: PPTX parser: slide titles, text frames, shape tables, speaker notes, images — *partly delivered in Phase 4 (R-160, D-27): slide titles, text frames, shape tables and speaker notes; images are skipped and counted in the log; image handling moves to Phase 6*
+- [x] **PARSE-11**: PPTX parser: slide titles, text frames, shape tables, speaker notes, images — *partial in Phase 4 (R-160, D-27), finished in Phase 6*
 - [x] **PARSE-12**: HTML parser: DOM extraction with script/style stripping
 - [x] **PARSE-13**: TXT parser with encoding auto-detection
-- [ ] **PARSE-14**: Markdown parser
-- [ ] **PARSE-15**: JSON parser
-- [ ] **PARSE-16**: EPUB parser
-- [ ] **PARSE-17**: CSV ingestion
-- [ ] **PARSE-18**: Image files (JPG, PNG) are parsed via OCR and/or VLM description
-- [ ] **PARSE-19**: Embedded figures are extracted, hashed for dedup (`image2id`), captioned by a vision model, and stored
-- [ ] **PARSE-20**: Audio files (MP3, WAV) are transcribed by an ASR model
-- [ ] **PARSE-21**: Email (`.eml`) parsed into From, To, Subject, Date, Body
-- [ ] **PARSE-22**: Pluggable external PDF parsers: Docling and MinerU wrappers
-- [ ] **PARSE-23**: Additional parser backends: PaddleOCR, Mistral, TCADP, SoMark, OpenDataLoader, figure parser
-- [ ] **PARSE-24**: DLA / OCR / TSR can be offloaded to a remote DeepDoc service (`DEEPDOC_URL`, `TENSORRT_DLA_SVR`; container port 9390)
-- [ ] **PARSE-25**: Parsing honours the `pages` range in `parser_config`
-- [ ] **PARSE-26**: Go PDF and DOCX parser implementations with CGO bindings (PDFium, OfficeOxide) *(Python implementation in v1; Go mirror deferred to v2)*
+- [x] **PARSE-14**: Markdown parser
+- [x] **PARSE-15**: JSON parser
+- [x] **PARSE-16**: EPUB parser
+- [x] **PARSE-17**: CSV ingestion
+- [x] **PARSE-18**: Image files (JPG, PNG) are parsed via OCR and/or VLM description
+- [x] **PARSE-19**: Embedded figures are extracted, hashed for dedup (`image2id`), captioned by a vision model, and stored
+- [x] **PARSE-20**: Audio files (MP3, WAV) are transcribed by an ASR model
+- [x] **PARSE-21**: Email (`.eml`) parsed into From, To, Subject, Date, Body
+- [x] **PARSE-22**: Pluggable external PDF parsers: Docling and MinerU wrappers
+- [ ] **PARSE-23**: Additional parser backends: Mistral, OpenDataLoader, figure parser *(PaddleOCR, TCADP and SoMark withdrawn by the user on 2026-12-25, R-259)*
+- [x] **PARSE-24**: DLA / OCR / TSR can be offloaded to a remote DeepDoc service (`DEEPDOC_URL`, `TENSORRT_DLA_SVR`; container port 9390)
+- [x] **PARSE-25**: Parsing honours the `pages` range in `parser_config`
+- [x] **PARSE-26**: Go PDF and DOCX parser implementations with CGO bindings (PDFium, OfficeOxide) *(Python implementation in v1; Go mirror deferred to v2)*
 
 ### CHUNK — Chunking strategies and chunk management
 
 - [x] **CHUNK-01**: `parser_id` resolver dispatches to the matching chunker (`FACTORY[parser_id]`)
 - [x] **CHUNK-02**: `naive`/`general`: token window with overlap, custom delimiters, max tokens (default 512)
-- [ ] **CHUNK-03**: `paper`: section-aware (Abstract, Introduction, Method, ..., References)
-- [ ] **CHUNK-04**: `book`: chapter/section hierarchy from headings or TOC depth
-- [ ] **CHUNK-05**: `laws`: Chapter / Section / Article / Item hierarchy
-- [ ] **CHUNK-06**: `presentation`: one chunk group per slide with slide title appended
-- [ ] **CHUNK-07**: `table`: one chunk per row prefixed with table title and column headers
-- [ ] **CHUNK-08**: `qa`: question/answer pairs from Excel/CSV/text; question stored in `question_tks`
-- [ ] **CHUNK-09**: `resume`: structured CV entities (name, contact, work history, education, skills)
-- [ ] **CHUNK-10**: `picture`: VLM description of images indexed as chunks
-- [ ] **CHUNK-11**: `manual`: groups code blocks, parameter tables, subsection diagrams
-- [ ] **CHUNK-12**: `email`: From/To/Subject/Date/Body sections
-- [ ] **CHUNK-13**: `tag`: extracts tag features and tag weights
-- [ ] **CHUNK-14**: `one`: whole document as a single chunk
-- [ ] **CHUNK-15**: `audio`: ASR transcript segmented into timestamped chunks
+- [x] **CHUNK-03**: `paper`: section-aware (Abstract, Introduction, Method, ..., References)
+- [x] **CHUNK-04**: `book`: chapter/section hierarchy from headings or TOC depth
+- [x] **CHUNK-05**: `laws`: Chapter / Section / Article / Item hierarchy
+- [x] **CHUNK-06**: `presentation`: one chunk group per slide with slide title appended
+- [x] **CHUNK-07**: `table`: one chunk per row prefixed with table title and column headers
+- [x] **CHUNK-08**: `qa`: question/answer pairs from Excel/CSV/text; question stored in `question_tks`
+- [x] **CHUNK-09**: `resume`: structured CV entities (name, contact, work history, education, skills)
+- [x] **CHUNK-10**: `picture`: VLM description of images indexed as chunks
+- [x] **CHUNK-11**: `manual`: groups code blocks, parameter tables, subsection diagrams
+- [x] **CHUNK-12**: `email`: From/To/Subject/Date/Body sections
+- [x] **CHUNK-13**: `tag`: extracts tag features and tag weights
+- [x] **CHUNK-14**: `one`: whole document as a single chunk
+- [x] **CHUNK-15**: `audio`: ASR transcript segmented into timestamped chunks
 - [x] **CHUNK-16**: Every chunk carries content, page number, position `[page, x0, top, x1, bottom]`, and image ids
-- [ ] **CHUNK-17**: Text preprocessing: full-to-half-width, traditional-to-simplified Chinese, URL/email stripping, tokenize, fine-grained tokenize, token positions — *partly delivered in Phase 4 (R-160, D-27): full-to-half-width, URL/email stripping, tokenize and token positions through the in-repo stdlib tokenizer; traditional-to-simplified conversion and the dictionary fine-grained tokenizer move to Phase 6*
+- [x] **CHUNK-17**: Text preprocessing: full-to-half-width, traditional-to-simplified Chinese, URL/email stripping, tokenize, fine-grained tokenize, token positions — *partial in Phase 4 (R-160, D-27), finished in Phase 6*
 - [x] **CHUNK-18**: User can list a document's chunks with text, bounding boxes, status, paging, keyword filter via `GET .../documents/<doc_id>/chunks`
 - [x] **CHUNK-19**: User can create a manual chunk via `POST .../documents/<doc_id>/chunks`
 - [x] **CHUNK-20**: User can edit a chunk's text
 - [x] **CHUNK-21**: User can enable/disable individual chunks
-- [ ] **CHUNK-22**: LLM keyword extraction per chunk populates `important_kwd`
-- [ ] **CHUNK-23**: LLM question proposal per chunk populates `question_tks`
-- [ ] **CHUNK-24**: LLM content tagging against tag sets
-- [ ] **CHUNK-25**: LLM auto-metadata generation (`gen_metadata`)
-- [ ] **CHUNK-26**: RAPTOR hierarchical summarization (cluster, summarize, index summary chunks) when enabled on the dataset
-- [ ] **CHUNK-27**: Public built-in pipeline listing: `GET /api/v1/pipelines?type=builtin`, `GET /api/v1/pipelines/:id`
-- [ ] **CHUNK-28**: Go chunker mirrors for `naive`, `one`, `qa`, `table`, `presentation` *(Python implementation in v1; Go mirror deferred to v2)*
+- [x] **CHUNK-22**: LLM keyword extraction per chunk populates `important_kwd`
+- [x] **CHUNK-23**: LLM question proposal per chunk populates `question_tks`
+- [x] **CHUNK-24**: LLM content tagging against tag sets
+- [x] **CHUNK-25**: LLM auto-metadata generation (`gen_metadata`)
+- [x] **CHUNK-26**: RAPTOR hierarchical summarization (cluster, summarize, index summary chunks) when enabled on the dataset
+- [x] **CHUNK-27**: Public built-in pipeline listing: `GET /api/v1/pipelines?type=builtin`, `GET /api/v1/pipelines/:id`
+- [x] **CHUNK-28**: Go chunker mirrors for `naive`, `one`, `qa`, `table`, `presentation` *(Python implementation in v1; Go mirror deferred to v2)*
 
 ### ING — Background ingestion, queues, workers, Redis
 
@@ -198,7 +198,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **ING-15**: Worker closes DB connections before long model inference
 - [x] **ING-16**: Task executor runs as a standalone process/container (`entrypoint_task_executor.sh`)
 - [ ] **ING-17**: Background task types beyond parse: `raptor`, `graphrag`, `mindmap`, `memory`, `wiki`, `skill`, `structure_graph`, `structure_mindmap`, `timeline`, `session_graph`, `session_essence`, `structure`
-- [ ] **ING-18**: Dataset-wide fan-out tasks using sentinel document ids
+- [x] **ING-18**: Dataset-wide fan-out tasks using sentinel document ids
 - [ ] **ING-19**: Go ingestion service and syncer (`--ingestor`, `--syncer` flags) *(Python implementation in v1; Go mirror deferred to v2)*
 - [ ] **ING-20**: NATS JetStream as task queue
 - [ ] **ING-21**: Redis also serves as session store, synonym cache (`synonym_{term}`), and LLM cache (`llm_cache_{hash}`)
@@ -255,8 +255,8 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [ ] **LLM-07**: Provider registry of 40+ providers (Tongyi/DashScope, Zhipu, Moonshot, Anthropic, Gemini, Bedrock, Cohere, Groq, TogetherAI, xAI, NVIDIA, MiniMax, Hunyuan, SiliconFlow, OpenRouter, ...)
 - [ ] **LLM-08**: Embedding drivers: OpenAI, Azure, Qwen, Zhipu, Ollama, HuggingFace/builtin, Jina, SiliconFlow
 - [ ] **LLM-09**: Rerank drivers (Jina, Cohere, NVIDIA, Voyage, BGE/BCE, LocalAI, Qwen) with scores normalized to [0, 1]
-- [ ] **LLM-10**: Vision (image-to-text) model type
-- [ ] **LLM-11**: Speech-to-text (ASR) model type
+- [x] **LLM-10**: Vision (image-to-text) model type
+- [x] **LLM-11**: Speech-to-text (ASR) model type
 - [ ] **LLM-12**: Text-to-speech (TTS) model type
 - [ ] **LLM-13**: OCR model type
 - [x] **LLM-14**: `LLMBundle` resolves tenant credentials, instantiates the driver, resets/reports usage
@@ -277,7 +277,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **LLM-29**: Tenant model entities: `TenantModelProvider`, `TenantModelInstance`, `TenantModel`, `TenantModelGroup`, `TenantModelGroupMapping`
 - [ ] **LLM-30**: Per-tenant Langfuse keys: set via `POST`/`PUT /langfuse/api-key`, delete via `DELETE /langfuse/api-key`
 - [ ] **LLM-31**: LLM calls emit Langfuse observations when keys are configured
-- [ ] **LLM-32**: Prompt generators: keyword extraction, question proposal, content tagging, metadata generation, chunk formatting
+- [x] **LLM-32**: Prompt generators: keyword extraction, question proposal, content tagging, metadata generation, chunk formatting
 - [ ] **LLM-33**: Tool-schema decorator converts annotated functions to OpenAI function-call JSON schema
 - [ ] **LLM-34**: Thinking/reasoning control injection (Qwen `enable_thinking`, Anthropic `thinking`)
 - [ ] **LLM-35**: Go model service parity *(Python implementation in v1; Go mirror deferred to v2)*
@@ -519,7 +519,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **UI-11**: Dataset workspace: document table with status badges
 - [x] **UI-12**: Upload dialog: drag-and-drop, extension and size validation, progress bars
 - [x] **UI-13**: Chunking-method dialog (General, Q&A, Paper, Book, Laws, Presentation, Table, Manual)
-- [ ] **UI-14**: Parser configurator: chunk token size, delimiter, layout-model toggle, auto-keyword count — *partly delivered in Phase 4 (R-160, D-27): chunk token size and delimiter; the layout-model toggle and the auto-keyword count move to Phase 6*
+- [x] **UI-14**: Parser configurator: chunk token size, delimiter, layout-model toggle, auto-keyword count — *partial in Phase 4 (R-160, D-27), finished in Phase 6*
 - [x] **UI-15**: Live parsing progress bars, status badges (UNSTART, RUNNING, SUCCESS, FAIL), error log display
 - [x] **UI-16**: Chunk inspector: original document with highlighted bounding boxes beside chunk text
 - [x] **UI-17**: Chunk editor: edit text, toggle availability, add chunk
@@ -570,7 +570,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **DEPLOY-04**: Vector-engine profiles: `elasticsearch`, `infinity`
 - [ ] **DEPLOY-06**: `gpu` profile with NVIDIA pass-through
 - [ ] **DEPLOY-07**: `sandbox` profile running the executor manager
-- [ ] **DEPLOY-08**: `deepdoc` profile running the layout-parsing service on 9390
+- [x] **DEPLOY-08**: `deepdoc` profile running the layout-parsing service on 9390
 - [ ] **DEPLOY-09**: `ragflow-go` profile with NATS
 - [ ] **DEPLOY-10**: Entrypoint renders `service_conf.yaml` from a template with environment substitution, then starts Nginx, Go server, Python server, task executor
 - [x] **DEPLOY-11**: `.env`-driven configuration covering the documented variable catalog
@@ -594,7 +594,7 @@ Requirements for initial release. Each maps to exactly one roadmap phase.
 - [x] **SEC-05**: Restricted unpickler allows only whitelisted modules (`numpy`, `rag_flow`)
 - [x] **SEC-06**: Upload safety: extension check, sanitized names, UUID object keys, no path traversal
 - [ ] **SEC-07**: Sandboxed code runs as non-root with memory cap, timeout, no-new-privileges, no network, seccomp filter
-- [ ] **SEC-08**: Native document parsing isolated in the `deepdoc` container
+- [x] **SEC-08**: Native document parsing isolated in the `deepdoc` container
 - [x] **SEC-09**: Tokens validated with an HMAC-signed secret key and expiry
 - [x] **SEC-10**: Input validation prevents SQL and command injection
 - [ ] **SEC-11**: Rate limiting backed by Redis
@@ -731,14 +731,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KB-07 | Phase 3 | Complete |
 | KB-08 | Phase 3 | Complete |
 | KB-09 | Phase 3 | Complete |
-| KB-10 | Phase 6 | Pending |
-| KB-11 | Phase 6 | Pending |
-| KB-12 | Phase 6 | Pending |
-| KB-13 | Phase 6 | Pending |
+| KB-10 | Phase 6 | Complete |
+| KB-11 | Phase 6 | Complete |
+| KB-12 | Phase 6 | Complete |
+| KB-13 | Phase 6 | Complete |
 | KB-14 | Phase 4 | Complete |
 | KB-15 | Phase 4 | Complete |
 | KB-16 | Phase 4 | Complete |
-| KB-17 | Phase 6 | Pending |
+| KB-17 | Phase 6 | Complete |
 | KB-18 | Phase 5 | Pending |
 | KB-19 | Phase 4 | Complete |
 | DOC-01 | Phase 3 | Complete |
@@ -757,9 +757,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOC-14 | Phase 3 | Complete |
 | DOC-15 | Phase 3 | Complete |
 | DOC-16 | Phase 3 | Complete |
-| DOC-17 | Phase 6 | Pending |
-| DOC-18 | Phase 6 | Pending |
-| DOC-19 | Phase 6 | Pending |
+| DOC-17 | Phase 6 | Complete |
+| DOC-18 | Phase 6 | Complete |
+| DOC-19 | Phase 6 | Complete |
 | DOC-20 | Phase 4 | Complete |
 | DOC-21 | Phase 4 | Complete |
 | DOC-22 | Phase 4 | Complete |
@@ -773,63 +773,63 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STOR-06 | Phase 3 | Complete |
 | STOR-07 | Phase 8 | Pending |
 | STOR-08 | Phase 3 | Complete |
-| STOR-09 | Phase 6 | Pending |
+| STOR-09 | Phase 6 | Complete |
 | STOR-10 | Phase 3 | Complete |
 | STOR-11 | Phase 3 | Complete |
 | PARSE-01 | Phase 4 | Complete |
 | PARSE-02 | Phase 4 | Complete |
 | PARSE-03 | Phase 4 | Complete |
-| PARSE-04 | Phase 6 | Pending |
-| PARSE-05 | Phase 6 | Pending |
-| PARSE-06 | Phase 6 | Pending |
-| PARSE-07 | Phase 6 | Pending |
-| PARSE-08 | Phase 6 | Pending |
-| PARSE-09 | Phase 4 | Partial (Phase 4 part; rest in Phase 6, D-27) |
+| PARSE-04 | Phase 6 | Complete |
+| PARSE-05 | Phase 6 | Complete |
+| PARSE-06 | Phase 6 | Complete |
+| PARSE-07 | Phase 6 | Complete |
+| PARSE-08 | Phase 6 | Complete |
+| PARSE-09 | Phase 4 | Complete |
 | PARSE-10 | Phase 4 | Complete |
-| PARSE-11 | Phase 4 | Partial (Phase 4 part; rest in Phase 6, D-27) |
+| PARSE-11 | Phase 4 | Complete |
 | PARSE-12 | Phase 4 | Complete |
 | PARSE-13 | Phase 4 | Complete |
-| PARSE-14 | Phase 6 | Pending |
-| PARSE-15 | Phase 6 | Pending |
-| PARSE-16 | Phase 6 | Pending |
-| PARSE-17 | Phase 6 | Pending |
-| PARSE-18 | Phase 6 | Pending |
-| PARSE-19 | Phase 6 | Pending |
-| PARSE-20 | Phase 6 | Pending |
-| PARSE-21 | Phase 6 | Pending |
-| PARSE-22 | Phase 6 | Pending |
-| PARSE-23 | Phase 6 | Pending |
-| PARSE-24 | Phase 6 | Pending |
-| PARSE-25 | Phase 6 | Pending |
-| PARSE-26 | Phase 6 | Pending |
+| PARSE-14 | Phase 6 | Complete |
+| PARSE-15 | Phase 6 | Complete |
+| PARSE-16 | Phase 6 | Complete |
+| PARSE-17 | Phase 6 | Complete |
+| PARSE-18 | Phase 6 | Complete |
+| PARSE-19 | Phase 6 | Complete |
+| PARSE-20 | Phase 6 | Complete |
+| PARSE-21 | Phase 6 | Complete |
+| PARSE-22 | Phase 6 | Complete |
+| PARSE-23 | Phase 6 | Partial (live Mistral check open, R-261) |
+| PARSE-24 | Phase 6 | Complete |
+| PARSE-25 | Phase 6 | Complete |
+| PARSE-26 | Phase 6 | Complete |
 | CHUNK-01 | Phase 4 | Complete |
 | CHUNK-02 | Phase 4 | Complete |
-| CHUNK-03 | Phase 6 | Pending |
-| CHUNK-04 | Phase 6 | Pending |
-| CHUNK-05 | Phase 6 | Pending |
-| CHUNK-06 | Phase 6 | Pending |
-| CHUNK-07 | Phase 6 | Pending |
-| CHUNK-08 | Phase 6 | Pending |
-| CHUNK-09 | Phase 6 | Pending |
-| CHUNK-10 | Phase 6 | Pending |
-| CHUNK-11 | Phase 6 | Pending |
-| CHUNK-12 | Phase 6 | Pending |
-| CHUNK-13 | Phase 6 | Pending |
-| CHUNK-14 | Phase 6 | Pending |
-| CHUNK-15 | Phase 6 | Pending |
+| CHUNK-03 | Phase 6 | Complete |
+| CHUNK-04 | Phase 6 | Complete |
+| CHUNK-05 | Phase 6 | Complete |
+| CHUNK-06 | Phase 6 | Complete |
+| CHUNK-07 | Phase 6 | Complete |
+| CHUNK-08 | Phase 6 | Complete |
+| CHUNK-09 | Phase 6 | Complete |
+| CHUNK-10 | Phase 6 | Complete |
+| CHUNK-11 | Phase 6 | Complete |
+| CHUNK-12 | Phase 6 | Complete |
+| CHUNK-13 | Phase 6 | Complete |
+| CHUNK-14 | Phase 6 | Complete |
+| CHUNK-15 | Phase 6 | Complete |
 | CHUNK-16 | Phase 4 | Complete |
-| CHUNK-17 | Phase 4 | Partial (Phase 4 part; rest in Phase 6, D-27) |
+| CHUNK-17 | Phase 4 | Complete |
 | CHUNK-18 | Phase 4 | Complete |
 | CHUNK-19 | Phase 4 | Complete |
 | CHUNK-20 | Phase 4 | Complete |
 | CHUNK-21 | Phase 4 | Complete |
-| CHUNK-22 | Phase 6 | Pending |
-| CHUNK-23 | Phase 6 | Pending |
-| CHUNK-24 | Phase 6 | Pending |
-| CHUNK-25 | Phase 6 | Pending |
-| CHUNK-26 | Phase 6 | Pending |
-| CHUNK-27 | Phase 6 | Pending |
-| CHUNK-28 | Phase 6 | Pending |
+| CHUNK-22 | Phase 6 | Complete |
+| CHUNK-23 | Phase 6 | Complete |
+| CHUNK-24 | Phase 6 | Complete |
+| CHUNK-25 | Phase 6 | Complete |
+| CHUNK-26 | Phase 6 | Complete |
+| CHUNK-27 | Phase 6 | Complete |
+| CHUNK-28 | Phase 6 | Complete |
 | ING-01 | Phase 4 | Complete |
 | ING-02 | Phase 4 | Complete |
 | ING-03 | Phase 4 | Complete |
@@ -847,7 +847,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ING-15 | Phase 4 | Complete |
 | ING-16 | Phase 4 | Complete |
 | ING-17 | Phase 8 | Pending |
-| ING-18 | Phase 6 | Pending |
+| ING-18 | Phase 6 | Complete |
 | ING-19 | Phase 8 | Pending |
 | ING-20 | Phase 8 | Pending |
 | ING-21 | Phase 5 | Pending |
@@ -895,10 +895,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LLM-07 | Phase 8 | Pending |
 | LLM-08 | Phase 8 | Pending |
 | LLM-09 | Phase 5 | Pending |
-| LLM-10 | Phase 6 | Pending |
-| LLM-11 | Phase 6 | Pending |
+| LLM-10 | Phase 6 | Complete |
+| LLM-11 | Phase 6 | Complete |
 | LLM-12 | Phase 8 | Pending |
-| LLM-13 | Phase 6 | Pending |
+| LLM-13 | Phase 6 | Partial (live Mistral check open, R-261) |
 | LLM-14 | Phase 3 | Complete |
 | LLM-15 | Phase 3 | Complete |
 | LLM-16 | Phase 3 | Complete |
@@ -917,7 +917,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LLM-29 | Phase 3 | Complete |
 | LLM-30 | Phase 8 | Pending |
 | LLM-31 | Phase 8 | Pending |
-| LLM-32 | Phase 6 | Pending |
+| LLM-32 | Phase 6 | Complete |
 | LLM-33 | Phase 7 | Pending |
 | LLM-34 | Phase 8 | Pending |
 | LLM-35 | Phase 8 | Pending |
@@ -1120,7 +1120,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-11 | Phase 3 | Complete |
 | UI-12 | Phase 3 | Complete |
 | UI-13 | Phase 4 | Complete |
-| UI-14 | Phase 4 | Partial (Phase 4 part; rest in Phase 6, D-27) |
+| UI-14 | Phase 4 | Complete |
 | UI-15 | Phase 4 | Complete |
 | UI-16 | Phase 4 | Complete |
 | UI-17 | Phase 4 | Complete |
@@ -1165,7 +1165,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEPLOY-04 | Phase 1 | Complete |
 | DEPLOY-06 | Phase 8 | Pending |
 | DEPLOY-07 | Phase 7 | Pending |
-| DEPLOY-08 | Phase 6 | Pending |
+| DEPLOY-08 | Phase 6 | Complete |
 | DEPLOY-09 | Phase 8 | Pending |
 | DEPLOY-10 | Phase 8 | Pending |
 | DEPLOY-11 | Phase 1 | Complete |
@@ -1186,7 +1186,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-05 | Phase 1 | Complete |
 | SEC-06 | Phase 3 | Complete |
 | SEC-07 | Phase 7 | Pending |
-| SEC-08 | Phase 6 | Pending |
+| SEC-08 | Phase 6 | Complete |
 | SEC-09 | Phase 2 | Complete |
 | SEC-10 | Phase 1 | Complete |
 | SEC-11 | Phase 8 | Pending |

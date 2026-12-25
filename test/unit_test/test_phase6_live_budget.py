@@ -11,15 +11,15 @@ pytestmark = pytest.mark.unit
 
 def test_vision_and_parser_attempt_counts_are_bounded(tmp_path):
     ledger = tmp_path / "calls.jsonl"
-    for _ in range(6):
+    for _ in range(9):
         reserve(ledger, "vision", RESERVATION, MODEL)
     with pytest.raises(BudgetRefused):
         reserve(ledger, "vision", RESERVATION, MODEL)
-    for _ in range(6):
+    for _ in range(8):
         reserve(ledger, "parser", 0, "figure")
     with pytest.raises(BudgetRefused):
         reserve(ledger, "parser", 0, "figure")
-    assert len(ledger.read_text().splitlines()) == 12
+    assert len(ledger.read_text().splitlines()) == 17
 
 
 def test_spend_cap_is_shared(tmp_path):
@@ -47,7 +47,7 @@ def test_retained_reservations_restore_missing_local_ledger(tmp_path, monkeypatc
 
     live = tmp_path / "live.jsonl"
     archive = tmp_path / "archive.jsonl"
-    for _ in range(6):
+    for _ in range(9):
         reserve(archive, "vision", RESERVATION, MODEL)
     monkeypatch.setattr(budget, "LEDGER", live)
     monkeypatch.setattr(budget, "RETAINED", archive)

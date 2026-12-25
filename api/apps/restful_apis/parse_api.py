@@ -79,12 +79,12 @@ def _settings() -> Settings:
 
 @document_response(BackendEnvelope, 200)
 async def parser_backends() -> Response:
-    """The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side."""
+    """The configured parser names; provider addresses and tokens stay server-side."""
     settings = _settings()
     scope = await acting_scope(request.args.get("tenant_id"))
     if scope is None:
         return not_found_response()
-    return json_result({"available": list(settings.deepdoc.pdf_backends_for(scope.tenant_id))})
+    return json_result({"available": list(settings.deepdoc.pdf_backends())})
 
 
 @validate_request(ParseBody)

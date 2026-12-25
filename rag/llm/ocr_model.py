@@ -1,16 +1,15 @@
 """OCR model drivers (plan 06-27, PARSE-23, LLM-13; T-06-27-01..03).
 
 ``build_ocr(spec, model, key, base_url, ...)`` returns a driver whose ``parse_pdf(content, page_sizes, selected)`` sends one PDF to the
-selected provider and returns an ``OcrResult`` of ``ParsedBlock`` values in PDF page units. PaddleOCR and Mistral have distinct drivers
-(``rag.parsers.backends.paddleocr`` and ``rag.parsers.backends.mistral``); this module holds what they share.
+selected provider and returns an ``OcrResult`` of ``ParsedBlock`` values in PDF page units. The Mistral driver is
+``rag.parsers.backends.mistral``; this module holds the transport and safety rules.
 
 Safety rules mirror ``rag.llm.rerank_model``:
 
 * Every request is built here with ``follow_redirects=False`` and ``trust_env=False``. A 3xx is a typed failure, never followed.
 * The configured address is checked by ``common.net.url_guard`` before the first request; only the provider's exact documented public
-  address skips the DNS step. A provider-returned result link is always checked and receives no credential. A private result address
-  is permitted only on the same origin as a custom provider when private provider URLs are enabled.
-* The paid submit is sent once: there is no automatic retry. Polling reads are bounded by a deadline and a caller-supplied cancel check.
+  address skips the DNS step.
+* The paid submit is sent once: there is no automatic retry.
 * Failure text comes only from ``ModelException.safe_message`` (provider message, redacted, cut); response bodies and parsed pages are
   never logged, and the key is held only in the private ``_api_key`` attribute.
 * A pinned model id is required: a ``latest`` alias or an unbounded name is refused before any request.
@@ -21,7 +20,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
@@ -39,10 +37,7 @@ from rag.parsers.types import ParsedBlock
 logger = logging.getLogger(__name__)
 
 MAX_ANSWER_BYTES = 8 * 1024 * 1024
-MAX_RESULT_BYTES = 32 * 1024 * 1024
 _ERROR_BODY_LIMIT = 65536
-DEADLINE_SECONDS = 120.0
-POLL_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -123,11 +118,8 @@ class OcrBase(ABC):
         allow_private: bool,
         deny_hosts: Collection[str] = (),
         timeout: float | None = None,
-        deadline: float | None = None,
         transport: httpx.BaseTransport | None = None,
         resolve: Resolver | None = None,
-        clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], object] = time.sleep,
     ) -> None:
         del api_version
         self.spec = provider_spec
@@ -138,11 +130,8 @@ class OcrBase(ABC):
         self.allow_private = allow_private
         self.deny_hosts = tuple(deny_hosts)
         self.timeout = float(timeout if timeout is not None else REQUEST_TIMEOUT_SECONDS)
-        self.deadline_seconds = float(deadline if deadline is not None else DEADLINE_SECONDS)
         self._transport = transport
         self._resolve = resolve
-        self._clock = clock
-        self._sleep = sleep
         self.last_usage: Usage | None = None
 
     def __repr__(self) -> str:
@@ -155,19 +144,12 @@ class OcrBase(ABC):
         if not isinstance(name, str) or not _MODEL_NAME.match(name) or "latest" in name.lower():
             raise refused("pin an exact OCR model id; a latest alias is not accepted")
 
-    def _guard(self, url: str, *, own_address: bool) -> None:
-        """SSRF check. Only the exact documented provider address skips DNS; nothing a provider returns does."""
-        if own_address and self.api_base == self.spec.default_base_url:
+    def _guard(self, url: str) -> None:
+        """SSRF check. Only the exact documented provider address skips DNS."""
+        if self.api_base == self.spec.default_base_url:
             return
-        allow_private = self.allow_private and own_address
-        if self.allow_private and not own_address and self.api_base and self.api_base != self.spec.default_base_url:
-            try:
-                base, result = httpx.URL(self.api_base), httpx.URL(url)
-            except httpx.InvalidURL:
-                raise refused("address rejected: host") from None
-            allow_private = (base.scheme, base.host, base.port) == (result.scheme, result.host, result.port)
         try:
-            validate_base_url(url, allow_private=allow_private, deny_hosts=self.deny_hosts, resolve=self._resolve)
+            validate_base_url(url, allow_private=self.allow_private, deny_hosts=self.deny_hosts, resolve=self._resolve)
         except UnsafeBaseUrl as unsafe:
             reason = unsafe.reason
         else:
@@ -193,14 +175,13 @@ class OcrBase(ABC):
 
     # ------------------------------------------------------------------ bounded requests
 
-    def _send(self, client: httpx.Client, method: str, url: str, *, own_address: bool = True, limit: int = MAX_ANSWER_BYTES,
-              json_body: Any = None, files: Any = None, data: Any = None, authorized: bool = True) -> bytes:
+    def _send(self, client: httpx.Client, method: str, url: str, *, limit: int = MAX_ANSWER_BYTES, json_body: Any = None) -> bytes:
         """One bounded request. Returns the body bytes of a 2xx answer; raises the typed error for anything else."""
-        self._guard(url, own_address=own_address)
+        self._guard(url)
         failure: ModelException | None = None
         status, retry_after, raw = 0, None, bytearray()
         try:
-            with client.stream(method, url, headers=self._headers() if authorized else {}, json=json_body, files=files, data=data) as response:
+            with client.stream(method, url, headers=self._headers(), json=json_body) as response:
                 status, retry_after = response.status_code, _retry_after(response.headers.get("retry-after"))
                 cap = limit if status < 300 else _ERROR_BODY_LIMIT
                 for piece in response.iter_bytes():
@@ -228,14 +209,6 @@ class OcrBase(ABC):
         if not isinstance(value, dict):
             raise malformed()
         return value
-
-    def _wait(self, deadline: float, check: Callable[[], None] | None) -> None:
-        """One poll pause. Cancel is checked first; an elapsed deadline is a typed timeout."""
-        if check is not None:
-            check()
-        if self._clock() >= deadline:
-            raise ModelException(LLMErrorCode.ERROR_TIMEOUT)
-        self._sleep(min(POLL_SECONDS, max(0.0, deadline - self._clock())))
 
     # ------------------------------------------------------------------ operations
 
@@ -284,10 +257,6 @@ def build_ocr(
         from rag.parsers.backends.mistral import MistralOcr
 
         return MistralOcr(spec, model_name, api_key, api_base, api_version, **kwargs)
-    if spec.name == Provider.PADDLEOCR:
-        from rag.parsers.backends.paddleocr import PaddleOcr
-
-        return PaddleOcr(spec, model_name, api_key, api_base, api_version, **kwargs)
     raise ValueError("provider has no OCR driver")
 
 

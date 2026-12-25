@@ -75,7 +75,6 @@ const SLUGS = [
   ["Ollama", "ollama"],
   ["OpenRouter", "openrouter"],
   ["OpenAI-Compatible", "openai-compatible"],
-  ["PaddleOCR", "paddleocr"],
   ["Mistral", "mistral"],
 ] as const;
 
@@ -302,7 +301,7 @@ describe("row actions (UI-37, D-07)", () => {
     useWorkspaceStore.getState().initialise("u1", "t1", stored(memberships));
     renderPage();
     await screen.findByTestId("provider-row-openai");
-    expect(screen.getAllByTestId("provider-setup")).toHaveLength(7);
+    expect(screen.getAllByTestId("provider-setup")).toHaveLength(6);
     expect(screen.getAllByTestId("provider-delete")).toHaveLength(1);
   });
 

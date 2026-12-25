@@ -93,8 +93,6 @@
         "deepdoc": "Built-in (DeepDoc)",
         "docling": "Docling",
         "mineru": "MinerU",
-        "tcadp": "Tencent LKEAP",
-        "somark": "SoMark",
         "opendataloader": "OpenDataLoader",
         "figure": "Figure captions",
         "backendUnavailable": "{{name}} isn't available in this workspace. Ask an operator to turn it on before parsing.",

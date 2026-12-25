@@ -3,7 +3,7 @@
  * read. Provider names are product names and are not translated, except the one the UI-SPEC gives a key
  * (`models.provider.compatible.name`). Slugs match the API (`rag/llm/__init__.py`).
  */
-export type ProviderSlug = "openai" | "azure-openai" | "ollama" | "openrouter" | "openai-compatible" | "deepdoc" | "paddleocr" | "mistral";
+export type ProviderSlug = "openai" | "azure-openai" | "ollama" | "openrouter" | "openai-compatible" | "deepdoc" | "mistral";
 
 export interface ProviderSpec {
   slug: ProviderSlug;
@@ -77,7 +77,6 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     fields: { ...DEFAULT_FIELDS, baseUrl: "required", apiVersion: false, key: "optional" },
     modelExamples: ["my-chat-model", "my-embedding-model"],
   },
-  {slug:"paddleocr",name:"PaddleOCR",ocr:true,descriptionKey:"models.provider.paddleocr.description",fields:{...DEFAULT_FIELDS,baseUrl:"none",apiVersion:false,key:"required",chatLabelKey:"models.field.ocrModel"},modelExamples:["PP-StructureV3",""]},
   {slug:"mistral",name:"Mistral",ocr:true,descriptionKey:"models.provider.mistral.description",fields:{...DEFAULT_FIELDS,baseUrl:"none",apiVersion:false,key:"required",chatLabelKey:"models.field.ocrModel"},modelExamples:["mistral-ocr-2505",""]},
 ];
 

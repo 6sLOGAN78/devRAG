@@ -278,24 +278,11 @@ class DeepDocSettings:
     docling_version: str = ""
     mineru_url: str = ""
     mineru_version: str = ""
-    tcadp_url: str = ""
-    tcadp_version: str = ""
-    tcadp_region: str = ""
-    somark_url: str = ""
-    somark_version: str = ""
     opendataloader_url: str = ""
     opendataloader_version: str = ""
-    # Workspaces the operator lets use each service billed to the operator's own account (R-271). Empty means nobody.
-    tcadp_tenants: tuple[str, ...] = ()
-    somark_tenants: tuple[str, ...] = ()
 
-    def pdf_backend_allowed(self, name: object, tenant_id: str) -> bool:
-        """Whether the workspace may use the PDF service. Only the operator-billed ones are limited."""
-        limited = {"tcadp": self.tcadp_tenants, "somark": self.somark_tenants}
-        return name not in limited or tenant_id in limited[name]
-
-    def pdf_backends_for(self, tenant_id: str) -> tuple[str, ...]:
-        """The configured PDF services this workspace may use."""
+    def pdf_backends(self) -> tuple[str, ...]:
+        """The configured PDF services."""
         if not self.url:
             return ()
         names = ["deepdoc", "figure"]
@@ -303,13 +290,9 @@ class DeepDocSettings:
             names.append("docling")
         if self.mineru_url and self.mineru_version:
             names.append("mineru")
-        if self.tcadp_url and self.tcadp_version == "2024-05-22" and self.tcadp_region:
-            names.append("tcadp")
-        if self.somark_url and self.somark_version == "v1":
-            names.append("somark")
         if self.opendataloader_url and self.opendataloader_version == "2.6.0":
             names.append("opendataloader")
-        return tuple(name for name in names if self.pdf_backend_allowed(name, tenant_id))
+        return tuple(names)
 
 
 @dataclass(frozen=True)
@@ -566,15 +549,6 @@ def _parse_chat(data: dict[str, Any]) -> ChatSettings:
     )
 
 
-def _tenant_ids(section: dict[str, Any], key: str) -> tuple[str, ...]:
-    """Comma-separated workspace ids. A malformed entry stops startup: skipping it would hide a workspace the operator meant to list."""
-    raw = _optional(section, key).strip()
-    ids = [part.strip() for part in raw.split(",")] if raw else []
-    if any(re.fullmatch(r"[0-9a-f]{32}", item) is None for item in ids):
-        raise ConfigError(f"invalid value for config key: deepdoc.{key}")
-    return tuple(dict.fromkeys(ids))
-
-
 def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
     sec = data.get("deepdoc") or {}
     if not isinstance(sec, dict):
@@ -594,7 +568,7 @@ def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
         if len(token) < 24:
             raise ConfigError("invalid value for config key: deepdoc.api_token")
     optional = {}
-    versions = {"tcadp": "2024-05-22", "somark": "v1", "opendataloader": "2.6.0"}
+    versions = {"opendataloader": "2.6.0"}
     for name in ("docling", "mineru", *versions):
         backend_url = _optional(sec, f"{name}_url").rstrip("/")
         version = _optional(sec, f"{name}_version")
@@ -607,8 +581,7 @@ def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
         if backend_url:
             try:
                 parsed = urlsplit(backend_url)
-                schemes = {"https"} if name in ("tcadp", "somark") else {"http", "https"}
-                valid = (parsed.scheme in schemes and parsed.hostname and parsed.port != 0
+                valid = (parsed.scheme in {"http", "https"} and parsed.hostname and parsed.port != 0
                          and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
                          and parsed.path in {"", "/"})
             except ValueError:
@@ -617,12 +590,7 @@ def _parse_deepdoc(data: dict[str, Any]) -> DeepDocSettings:
                 raise ConfigError(f"invalid deepdoc.{name} backend configuration")
         optional[f"{name}_url"] = backend_url
         optional[f"{name}_version"] = version
-    region = _optional(sec, "tcadp_region")
-    if bool(optional["tcadp_url"]) != bool(region) or (region and (len(region) > 64 or not region.replace("-", "").isalnum())):
-        raise ConfigError("invalid deepdoc.tcadp region configuration")
-    optional["tcadp_region"] = region
-    tenants = {f"{name}_tenants": _tenant_ids(sec, f"{name}_tenants") for name in ("tcadp", "somark")}
-    return DeepDocSettings(url, token, _bounded(sec, "deepdoc", "timeout_seconds", 60, 60), **optional, **tenants)
+    return DeepDocSettings(url, token, _bounded(sec, "deepdoc", "timeout_seconds", 60, 60), **optional)
 
 
 def parse_settings(data: dict[str, Any]) -> Settings:

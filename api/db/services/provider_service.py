@@ -245,7 +245,7 @@ def _test_model(settings: Settings, tenant_id: str, spec: ProviderSpec, model: M
             from rag.llm.ocr_model import build_ocr
             # One tiny document, one submit, no retry: reaching the model with the workspace key is the test (plan 06-27).
             build_ocr(spec, model.name, key, base_url, api_version, llm_settings=llm, allow_private=settings.llm.allow_private_base_urls,
-                      deny_hosts=common["deny_hosts"], timeout=seconds, deadline=float(max(30, seconds * 3))).probe()
+                      deny_hosts=common["deny_hosts"], timeout=seconds).probe()
             return None
         if model.model_type == "vision":
             from rag.llm.vision_model import VisionBase

@@ -30,7 +30,7 @@ from rag.chunking.types import Chunk
 from rag.parsers.image import caption_model
 from rag.parsers.pdf import thumbnail_data_url
 from rag.parsers.router import parser_for_suffix
-from rag.parsers.types import CLOUD_PDF_BACKENDS, ParseLimits, ParseReport, SourceFile
+from rag.parsers.types import ParseLimits, ParseReport, SourceFile
 from rag.parsers.tags import TagFeature
 from rag.svr.chunk_doc import build_row, l2_normalize, parsed_chunk_id
 from rag.svr.control import LockLost, TaskCancelled, TaskControl
@@ -99,7 +99,7 @@ def _fetch(ctx: TaskContext, deps: PipelineDeps, directory: Path) -> Path:
     return target
 
 
-_OCR_PROVIDERS = {"paddleocr": "PaddleOCR", "mistral": "Mistral"}
+_OCR_PROVIDERS = {"mistral": "Mistral"}
 
 
 def _ocr_model_id(ctx: TaskContext) -> str:
@@ -125,9 +125,6 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
         from rag.parsers.errors import UnsupportedType
 
         raise UnsupportedType()
-    # Checked when parsing starts too; the operator may have withdrawn the workspace while the task waited in the queue (R-271).
-    if spec.name == "pdf" and not deps.settings.deepdoc.pdf_backend_allowed(ctx.parser_config.get("layout_recognize"), ctx.tenant_id):
-        raise TaskFailure("parse", "pdf_backend_not_allowed")
     limits = ParseLimits(xlsx_max_cells=deps.settings.ingest.xlsx_max_cells)
     source = SourceFile(path, ctx.doc_suffix.lower().lstrip("."), path.stat().st_size)
     page_range = (ctx.from_page, ctx.to_page) if spec.name == "pdf" else None
@@ -206,8 +203,7 @@ def _parse_and_chunk(ctx: TaskContext, deps: PipelineDeps, control: TaskControl,
                 options["table_title"] = ctx.doc_name.rsplit(".", 1)[0]
         if ctx.parser_id == "qa" and spec.name == "xlsx":
             options["structured_records"] = True
-        if (ctx.parser_id in {"one", "paper", "laws", "resume"} and spec.name == "pdf"
-                and ctx.parser_config.get("layout_recognize") not in CLOUD_PDF_BACKENDS):
+        if ctx.parser_id in {"one", "paper", "laws", "resume"} and spec.name == "pdf":
             from rag.parsers.page_selection import selected_ranges
             from rag.parsers.errors import FileTooLarge
 

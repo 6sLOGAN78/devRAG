@@ -9,7 +9,7 @@ from test.unit_test import test_phase5_records as phase5
 
 pytestmark = pytest.mark.unit
 FIRST_ROW = 232
-LAST_ROW = 258  # Extended by the plan that actually records each decision.
+LAST_ROW = 261  # Extended by the plan that actually records each decision.
 FINAL_ROW = 261
 STATUS = "accepted (auto, not user-reviewed)"
 REQUIRED_TITLES = [
@@ -37,6 +37,9 @@ REQUIRED_TITLES = [
     "Delete derived results and download authorized artifacts",
     "Select Docling or MinerU parsing",
     "Select PaddleOCR or Mistral OCR models",
+    "Tencent ADP and SoMark parsing withdrawn",
+    "Select OpenDataLoader and figure-focused parsing",
+    "Phase 6 closes with the live Mistral check open",
 ]
 ROW = re.compile(r"^\| R-(\d+) \|")
 

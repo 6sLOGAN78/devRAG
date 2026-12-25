@@ -86,6 +86,17 @@ def strip_markers(text: str) -> str:
     return re.sub(r" {2,}", " ", MARKER.sub("", text))
 
 
+# Sentences about the search itself, not about the source. They share its topic, so similarity alone would cite them.
+_NOT_FOUND = re.compile(
+    r"\b(?:I|we)\b[^.!?]{0,20}?(?:could not|couldn['’]t|cannot|can['’]t|can not|did not|didn['’]t|unable to|not able to)\s+(?:find|locate)\b"
+    r"|\b(?:documents?|knowledge|context|information|passages?|sources?|text)\b[^.!?]{0,20}?(?:does not|doesn['’]t|do not|don['’]t)\s+(?:mention|contain|provide|specify)\b"
+    r"|我[^。！？]{0,6}(?:找不到|没有找到|未能找到|未找到|无法找到)"
+    r"|(?:没有|未能|未|无法)找到[^。！？]{0,20}(?:信息|答案|内容|资料)"
+    r"|(?:资料|文档|文件|知识库|内容|信息)中?(?:并?没有|并?未)(?:提及|提到|包含|说明|找到)",
+    re.IGNORECASE,
+)
+
+
 def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
     if not left or len(left) != len(right):
         return -1.0
@@ -118,7 +129,7 @@ def insert_citations(
             continue
         for match in re.finditer(r"[^.!?。！？\n]+[.!?。！？]*|\n", part):
             candidate = match.group(0).strip()
-            if candidate:
+            if candidate and not _NOT_FOUND.search(candidate):
                 sentences.append((segment_index, match.start(), match.end(), candidate))
     if not sentences:
         return original

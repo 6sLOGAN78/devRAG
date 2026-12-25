@@ -604,7 +604,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side. */
+        /** The configured parser names; provider addresses and tokens stay server-side. */
         get: operations["get_parser_backends"];
         put?: never;
         post?: never;

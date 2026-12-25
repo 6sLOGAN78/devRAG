@@ -166,13 +166,13 @@ describe("Chunking method dialog, document mode (UI-13, UI-14)", () => {
   });
 
   it("asks for the PDF parsers of the dataset's workspace and explains one it may not use", async () => {
-    setFileExtra(server, documentRow(1).id, { layoutRecognize: "somark" });
-    server.pdfBackends = { t1: ["deepdoc", "tcadp"] };
+    setFileExtra(server, documentRow(1).id, { layoutRecognize: "mineru" });
+    server.pdfBackends = { t1: ["deepdoc", "docling"] };
     const { dialog } = await openFirst();
     const select = await within(dialog).findByTestId("field-pdf-backend");
-    await waitFor(() => expect(within(select).getByRole("option", { name: "Tencent LKEAP" })).toBeEnabled());
-    expect(within(select).getByRole("option", { name: "SoMark" })).toBeDisabled();
-    expect(within(dialog).getByText("SoMark isn't available in this workspace. Ask an operator to turn it on before parsing.")).toBeInTheDocument();
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Docling" })).toBeEnabled());
+    expect(within(select).getByRole("option", { name: "MinerU" })).toBeDisabled();
+    expect(within(dialog).getByText("MinerU isn't available in this workspace. Ask an operator to turn it on before parsing.")).toBeInTheDocument();
   });
 
   it("saves layout off and restores the switch when reopened", async () => {
