@@ -1,4 +1,4 @@
-"""OCR model capability, PaddleOCR and Mistral drivers, selection and routing (Plan 06-27). Providers here exist only inside this file."""
+"""OCR model capability, the Mistral driver, selection and routing (Plan 06-27). Providers here exist only inside this file."""
 
 import base64
 import json
@@ -46,7 +46,7 @@ def test_ocr_model_is_distinct_from_vision_and_asr():
         )
 
 
-# ----------------------------------------------------------------------------- PaddleOCR and Mistral (deterministic, in-process providers)
+# ----------------------------------------------------------------------------- Mistral (deterministic, in-process provider)
 
 
 PUBLIC = lambda host, port: ["93.184.216.34"]  # noqa: E731 - a public address, so no DNS is needed
@@ -60,36 +60,21 @@ def _settings(**changes):
     return LlmSettings(max_retries=0, **changes)
 
 
-def _driver(provider, model, transport, *, base="https://ocr.example.test", allow_private=False, resolve=PUBLIC, clock=None, sleep=None, deny=()):
+def _driver(provider, model, transport, *, base="https://ocr.example.test", allow_private=False, resolve=PUBLIC, deny=()):
     from rag.llm.ocr_model import build_ocr
 
-    kwargs = {} if clock is None else {"clock": clock}
-    if sleep is not None:
-        kwargs["sleep"] = sleep
     return build_ocr(resolve_provider(provider), model, KEY, base, llm_settings=_settings(), allow_private=allow_private, deny_hosts=deny,
-                     transport=transport, resolve=resolve, **kwargs)
+                     transport=transport, resolve=resolve)
 
 
 def _json(body, status=200, headers=None):
     return httpx.Response(status, json=body, headers=headers)
 
 
-class Clock:
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self):
-        return self.now
-
-    def advance(self, seconds):
-        self.now += seconds
-
-
-def test_registry_offers_paddleocr_and_mistral_as_ocr_only_providers():
+def test_registry_offers_mistral_as_an_ocr_only_provider():
     names = {spec.name: spec for spec in PROVIDER_SPECS}
-    assert names["PaddleOCR"].model_types == ("ocr",) and names["Mistral"].model_types == ("ocr",)
-    assert names["PaddleOCR"].key == "required" and names["Mistral"].key == "required"
-    assert resolve_provider("mistral").name == "Mistral" and resolve_provider("paddleocr").name == "PaddleOCR"
+    assert names["Mistral"].model_types == ("ocr",) and names["Mistral"].key == "required"
+    assert resolve_provider("mistral").name == "Mistral"
     with pytest.raises(UnknownProvider):
         resolve_provider("mistral-ocr-latest")
 
@@ -164,147 +149,19 @@ def test_mistral_oversized_answer_is_cut_off():
     assert error.value.code == LLMErrorCode.ERROR_GENERIC
 
 
-def _paddle_result(width=1200, height=800, blocks=None):
-    blocks = blocks if blocks is not None else [
-        {"block_label": "doc_title", "block_content": "Lighthouse 52", "block_bbox": [100, 80, 600, 160], "block_order": 1},
-        {"block_label": "text", "block_content": "Owner 73 keeps the light.", "block_bbox": [100, 200, 1100, 300], "block_order": 2},
-        {"block_label": "table", "block_content": "<table><tr><td>Owner</td><td>73</td></tr></table>", "block_bbox": [100, 400, 700, 560], "block_order": 3},
-        {"block_label": "image", "block_content": "", "block_bbox": [800, 400, 1100, 700], "block_order": None},
-    ]
-    return {"result": {"layoutParsingResults": [{"prunedResult": {"width": width, "height": height, "parsing_res_list": blocks}, "markdown": {"text": "x"}}]}}
+@pytest.mark.parametrize(("base", "options"), [("http://10.1.2.3:8080", {}), ("http://devrag-mysql", {"deny": ("devrag-mysql",), "allow_private": True})])
+def test_a_private_or_internal_base_url_is_refused_before_any_request(base, options):
+    """A private address needs the workspace setting; the project's own hosts stay denied even with it."""
+    sent = []
 
+    def handler(request):
+        sent.append(request)
+        return _json({"pages": [_mistral_page(0, "ok text")]})
 
-class PaddleProvider:
-    def __init__(self, states=("pending", "running", "done"), lines=None, result_host="results.example.test", error="", job_status=200):
-        self.states, self.lines, self.result_host, self.error, self.job_status = list(states), lines, result_host, error, job_status
-        self.requests = []
-
-    def __call__(self, request):
-        self.requests.append(request)
-        path = request.url.path
-        if request.method == "POST" and path == "/api/v2/ocr/jobs":
-            return _json({"data": {"jobId": "job-1"}}, self.job_status)
-        if path == "/api/v2/ocr/jobs/job-1":
-            state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
-            data = {"jobId": "job-1", "state": state, "errorMsg": self.error}
-            if state == "done":
-                data["resultUrl"] = {"jsonUrl": f"https://{self.result_host}/result/job-1.jsonl"}
-            return _json({"data": data})
-        if request.url.host == self.result_host:
-            lines = self.lines if self.lines is not None else [_paddle_result(), _paddle_result(blocks=[])]
-            return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode(), headers={"content-type": "application/jsonl"})
-        return httpx.Response(404)
-
-
-def test_paddleocr_submits_one_job_polls_status_and_scales_boxes_to_pdf_points():
-    provider, clock = PaddleProvider(), Clock()
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=clock, sleep=clock.advance)
-    result = driver.parse_pdf(PDF, PAGE_SIZES, {1, 2})
-    posts = [r for r in provider.requests if r.method == "POST"]
-    assert len(posts) == 1 and posts[0].headers["authorization"] == f"bearer {KEY}"
-    assert b"PP-StructureV3" in posts[0].content and b"%PDF-" in posts[0].content
-    statuses = [r for r in provider.requests if r.url.path == "/api/v2/ocr/jobs/job-1"]
-    assert len(statuses) == 3 and clock.now > 0
-    fetched = [r for r in provider.requests if r.url.host == "results.example.test"]
-    assert len(fetched) == 1 and "authorization" not in fetched[0].headers  # the key never goes to a provider-chosen address
-    title, text, table = result.blocks
-    assert (title.kind, title.text, title.heading_level, title.layout_label) == ("heading", "Lighthouse 52", 1, "Title")
-    assert title.boxes[0].page == 1
-    assert (title.boxes[0].x0, title.boxes[0].top, title.boxes[0].x1, title.boxes[0].bottom) == (50.0, 40.0, 300.0, 80.0)  # 1200x800 px -> 600x400 pt
-    assert text.text == "Owner 73 keeps the light." and text.layout_label == "Text"
-    assert table.kind == "table" and "Owner" in table.text and "73" in table.text and table.layout_label == "Table"
-    assert result.pages == 2
-
-
-def test_paddleocr_a_result_that_does_not_cover_every_page_is_refused():
-    provider = PaddleProvider(lines=[_paddle_result()])
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=(c := Clock()), sleep=c.advance)
     with pytest.raises(ModelException) as error:
-        driver.parse_pdf(PDF, PAGE_SIZES, {1, 2})
-    assert error.value.code == LLMErrorCode.ERROR_GENERIC
-
-
-def test_paddleocr_pages_outside_the_selection_are_dropped():
-    lines = [_paddle_result(), _paddle_result(blocks=[{"block_label": "text", "block_content": "Second page", "block_bbox": [0, 0, 100, 40]}])]
-    provider = PaddleProvider(lines=lines)
-    result = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=(c := Clock()), sleep=c.advance).parse_pdf(PDF, PAGE_SIZES, {2})
-    assert [b.text for b in result.blocks] == ["Second page"] and result.blocks[0].boxes[0].page == 2
-
-
-@pytest.mark.parametrize("blocks", [
-    [{"block_label": "mystery_region", "block_content": "x", "block_bbox": [0, 0, 10, 10]}],  # unknown label
-    [{"block_label": "text", "block_content": "x", "block_bbox": [50, 50, 10, 10]}],  # inverted box
-    [{"block_label": "text", "block_content": "x", "block_bbox": [0, 0, 5000, 10]}],  # far outside the page
-    [{"block_label": "text", "block_content": "x", "block_bbox": [0, 0, float("nan"), 10]}],
-    [{"block_label": "text", "block_content": 7, "block_bbox": [0, 0, 10, 10]}],
-    [{"block_label": "text", "block_content": "x"}],
-])
-def test_paddleocr_malformed_output_is_refused_not_repaired(blocks):
-    provider = PaddleProvider(lines=[_paddle_result(blocks=blocks), _paddle_result(blocks=[])])
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=(c := Clock()), sleep=c.advance)
-    with pytest.raises(ModelException) as error:
-        driver.parse_pdf(PDF, PAGE_SIZES, {1})
-    assert error.value.code == LLMErrorCode.ERROR_GENERIC
-
-
-def test_paddleocr_polling_is_bounded_by_a_deadline_and_checks_cancel():
-    clock = Clock()
-    provider = PaddleProvider(states=("running",))
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=clock, sleep=clock.advance)
-    with pytest.raises(ModelException) as error:
-        driver.parse_pdf(PDF, PAGE_SIZES, {1})
-    assert error.value.code == LLMErrorCode.ERROR_TIMEOUT
-    assert 100 <= clock.now <= 200 and len([r for r in provider.requests if r.method == "POST"]) == 1
-
-    class Stop(Exception):
-        pass
-
-    def check():
-        raise Stop
-
-    cancelled = PaddleProvider(states=("running",))
-    with pytest.raises(Stop):
-        _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(cancelled), clock=Clock(), sleep=lambda s: None).parse_pdf(PDF, PAGE_SIZES, {1}, check=check)
-    assert [r.method for r in cancelled.requests].count("GET") <= 1
-
-
-def test_paddleocr_failed_job_is_a_typed_refusal_that_hides_the_key():
-    provider = PaddleProvider(states=("failed",), error=f"cannot read file with {KEY}")
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), clock=(c := Clock()), sleep=c.advance)
-    with pytest.raises(ModelException) as error:
-        driver.parse_pdf(PDF, PAGE_SIZES, {1})
-    assert error.value.code == LLMErrorCode.ERROR_INVALID_REQUEST
-    assert KEY not in error.value.safe_message
-
-
-@pytest.mark.parametrize("result_host", ["127.0.0.1", "localhost", "10.1.2.3", "devrag-mysql"])
-@pytest.mark.parametrize("allow_private", [False, True])
-def test_paddleocr_result_address_chosen_by_the_provider_gets_no_internal_exception(result_host, allow_private):
-    provider = PaddleProvider(result_host=result_host)
-    resolver = lambda host, port: ["127.0.0.1"] if host in {"127.0.0.1", "localhost"} else (["10.1.2.3"] if host == "10.1.2.3" else (["172.18.0.5"] if host == "devrag-mysql" else ["93.184.216.34"]))  # noqa: E731
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), resolve=resolver, clock=(c := Clock()), sleep=c.advance,
-                     deny=("devrag-mysql",), allow_private=allow_private)
-    with pytest.raises(ModelException) as error:
-        driver.parse_pdf(PDF, PAGE_SIZES, {1})
-    assert error.value.code == LLMErrorCode.ERROR_INVALID_REQUEST
-    assert not [r for r in provider.requests if r.url.host == result_host]
-
-
-def test_paddleocr_custom_private_origin_can_serve_its_own_result_without_credentials():
-    provider = PaddleProvider(states=("done",), result_host="ocr.example.test")
-    driver = _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), allow_private=True, resolve=PRIVATE)
-    assert driver.parse_pdf(PDF, PAGE_SIZES, {1}).blocks
-    assert "authorization" not in provider.requests[-1].headers
-
-
-def test_a_private_configured_base_url_is_refused_unless_the_existing_workspace_setting_allows_it():
-    provider = PaddleProvider()
-    with pytest.raises(ModelException) as error:
-        _driver("PaddleOCR", "PP-StructureV3", httpx.MockTransport(provider), base="http://10.1.2.3:8080", resolve=PRIVATE).parse_pdf(PDF, PAGE_SIZES, {1})
-    assert error.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and provider.requests == []
-    with pytest.raises(ModelException) as error:
-        _driver("Mistral", "mistral-ocr-2505", httpx.MockTransport(provider), base="http://devrag-mysql", resolve=PRIVATE, deny=("devrag-mysql",), allow_private=True).parse_pdf(PDF, PAGE_SIZES, {1})
-    assert provider.requests == []  # the project's own hosts stay denied even when private ranges are allowed
+        _driver("Mistral", "mistral-ocr-2505", httpx.MockTransport(handler), base=base, resolve=PRIVATE, **options).parse_pdf(PDF, PAGE_SIZES, {1})
+    assert error.value.code == LLMErrorCode.ERROR_INVALID_REQUEST and sent == []
+    assert _driver("Mistral", "mistral-ocr-2505", httpx.MockTransport(handler), base="http://10.1.2.3:8080", resolve=PRIVATE, allow_private=True).parse_pdf(PDF, PAGE_SIZES, {1}).blocks
 
 
 def test_documented_default_provider_address_skips_only_the_dns_check_not_the_shape_check():
@@ -398,8 +255,8 @@ def test_pipeline_selects_the_default_or_explicit_ocr_model_and_refuses_a_mismat
     monkeypatch.setattr("api.db.services.tenant_model_service.get_defaults", lambda tenant: SimpleNamespace(ocr="mistral-ocr-2505@Mistral"))
     ctx = lambda config: SimpleNamespace(tenant_id="a" * 32, parser_config=config)  # noqa: E731
     assert pipeline._ocr_model_id(ctx({"layout_recognize": "mistral"})) == "mistral-ocr-2505@Mistral"
-    assert pipeline._ocr_model_id(ctx({"layout_recognize": "paddleocr", "ocr_model": "PP-StructureV3@PaddleOCR"})) == "PP-StructureV3@PaddleOCR"
-    for config in ({"layout_recognize": "paddleocr"}, {"layout_recognize": "mistral", "ocr_model": "PP-StructureV3@PaddleOCR"}, {"layout_recognize": "mistral", "ocr_model": "x@y@Bad"}):
+    assert pipeline._ocr_model_id(ctx({"layout_recognize": "mistral", "ocr_model": "mistral-ocr-2512@Mistral"})) == "mistral-ocr-2512@Mistral"
+    for config in ({"layout_recognize": "other"}, {"layout_recognize": "mistral", "ocr_model": "gpt-4o@OpenAI"}, {"layout_recognize": "mistral", "ocr_model": "x@y@Bad"}):
         with pytest.raises(TaskFailure) as failure:
             pipeline._ocr_model_id(ctx(config))
         assert failure.value.code == "model_unavailable"
@@ -428,7 +285,7 @@ def test_pdf_parse_routes_selected_ocr_backend_without_silent_fallback(monkeypat
     assert [b.text for b in blocks] == ["from ocr"] and calls == [(PDF, {1: (600.0, 400.0), 2: (600.0, 400.0)}, {1})]
     assert report.layout_backend == "mistral" and report.pages_total == 1 and report.pages_without_text == 0
     with pytest.raises(deepdoc_client.NativeUnavailable):  # no OCR operation supplied: refuse, never fall back to DeepDoc
-        list(pdf.parse(source, ParseReport(), settings=settings, parser_config={"layout_recognize": "paddleocr"}))
+        list(pdf.parse(source, ParseReport(), settings=settings, parser_config={"layout_recognize": "mistral"}))
 
 
 def test_deepdoc_info_reports_exact_page_sizes_only_when_asked(repo_root):
@@ -476,12 +333,11 @@ def test_worker_parse_and_chunk_turns_selected_ocr_blocks_into_chunks_through_th
     assert sent == ["mistral-ocr-2505@Mistral"] and report.layout_backend == "mistral" and report.pages_total == 2
 
 
-@pytest.mark.parametrize("backend", ["mistral", "paddleocr"])
-def test_selected_ocr_backend_is_preserved_in_finished_document_ledger(backend: str) -> None:
+def test_selected_ocr_backend_is_preserved_in_finished_document_ledger() -> None:
     # Found by the real-stack e2e run: the ledger pattern only knew deepdoc-onnx, docling and mineru, so an OCR parse lost its backend.
     from rag.svr.progress import _counts_dsl, _summarise
 
     task = SimpleNamespace(progress=1, retry_count=1,
-                           progress_msg=f"[pages] total=3 without_text=0\n[layout] backend={backend} regions=4")
+                           progress_msg="[pages] total=3 without_text=0\n[layout] backend=mistral regions=4")
     ledger = _counts_dsl(_summarise([task]), 2)
-    assert ledger["layout_backend"] == backend and ledger["layout_regions"] == 4
+    assert ledger["layout_backend"] == "mistral" and ledger["layout_regions"] == 4

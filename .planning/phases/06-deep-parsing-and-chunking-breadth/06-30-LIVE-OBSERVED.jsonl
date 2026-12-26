@@ -53,3 +53,31 @@
 {"event": "result", "id": "e5b3b4012d16f3131e677f5017f61a2f", "status": 200, "usage": {"prompt_tokens": 19906, "completion_tokens": 65, "total_tokens": 19971, "cost": 0.0030249}, "refusal": ""}
 {"event": "reserve", "id": "31e4abbc6ef4f7733dda5a437b1c3734", "kind": "parser", "amount": 0, "label": "opendataloader-2.6.0-offline", "at": "2026-12-20T06:20:09.185132+00:00"}
 {"event": "result", "id": "31e4abbc6ef4f7733dda5a437b1c3734", "status": 200, "usage": {"cost": 0}, "refusal": ""}
+{"event": "reserve", "id": "ea5587ad70ada6ddba72f56ccb8a5b6d", "kind": "parser", "amount": 5000000, "label": "mistral-ocr-2512 save probe", "at": "2026-12-25T07:01:57.576485+00:00"}
+{"event": "reserve", "id": "a98b77a3e4535200c30c2443557cf781", "kind": "parser", "amount": 15000000, "label": "mistral-ocr-2512 3-page PDF", "at": "2026-12-25T07:01:57.590364+00:00"}
+{"event": "result", "id": "ea5587ad70ada6ddba72f56ccb8a5b6d", "status": 402, "usage": {"cost": 0}, "refusal": "provider account has no subscription"}
+{"event": "result", "id": "a98b77a3e4535200c30c2443557cf781", "status": 402, "usage": {"cost": 0}, "refusal": "provider account has no subscription"}
+{"event": "reserve", "id": "fb79987f3bb86dbb380079d7439dae5c", "kind": "parser", "amount": 0, "label": "somark 3-page PDF", "at": "2026-12-25T07:04:08.313667+00:00"}
+{"event": "result", "id": "fb79987f3bb86dbb380079d7439dae5c", "status": 0, "usage": {}, "refusal": "run did not finish"}
+{"event": "reserve", "id": "1731488e7c4ee033684220b119f43f69", "kind": "parser", "amount": 5000000, "label": "mistral-ocr-2512 save probe", "at": "2026-12-25T08:09:34.498533+00:00"}
+{"event": "reserve", "id": "0bdd0ccfdb9a34f79a9a5cff1fbb6936", "kind": "parser", "amount": 15000000, "label": "mistral-ocr-2512 3-page PDF", "at": "2026-12-25T08:09:34.503307+00:00"}
+{"event": "result", "id": "1731488e7c4ee033684220b119f43f69", "status": 400, "usage": {"cost": 0}, "refusal": "app reported provider_refused; upstream status not logged"}
+{"event": "result", "id": "0bdd0ccfdb9a34f79a9a5cff1fbb6936", "status": 0, "usage": {"cost": 0}, "refusal": "not sent; the save probe was refused"}
+{"event": "reserve", "id": "fe7afd40704d9d6e333e3f5b3ad0afca", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-25T13:06:34.639222+00:00"}
+{"event": "result", "id": "fe7afd40704d9d6e333e3f5b3ad0afca", "status": 200, "usage": {"prompt_tokens": 14, "completion_tokens": 1, "total_tokens": 15, "cost": 2.7e-06}, "refusal": ""}
+{"event": "reserve", "id": "30ec63b9bea8f9b7fec87a1c07f9ec75", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-25T13:06:43.765737+00:00"}
+{"event": "result", "id": "30ec63b9bea8f9b7fec87a1c07f9ec75", "status": 200, "usage": {"prompt_tokens": 560, "completion_tokens": 22, "total_tokens": 582, "cost": 9.72e-05}, "refusal": ""}
+{"event": "reserve", "id": "f40988af8aeb13e53ca5cfd77402e0bc", "kind": "chat_class", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-25T13:06:46.100890+00:00"}
+{"event": "result", "id": "f40988af8aeb13e53ca5cfd77402e0bc", "status": 200, "usage": {"prompt_tokens": 552, "completion_tokens": 6, "total_tokens": 558, "cost": 8.64e-05}, "refusal": ""}
+{"event": "reserve", "id": "d6eac0effbc4abcf959d0cd4a12d4521", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-25T13:07:21.133535+00:00"}
+{"event": "result", "id": "d6eac0effbc4abcf959d0cd4a12d4521", "status": 200, "usage": {"prompt_tokens": 168, "total_tokens": 168, "cost": 1.68e-06}, "refusal": ""}
+{"event": "reserve", "id": "1ec4105b3be52a0c89b2d9179dc4d6f4", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-25T13:07:37.480293+00:00"}
+{"event": "result", "id": "1ec4105b3be52a0c89b2d9179dc4d6f4", "status": 200, "usage": {"prompt_tokens": 133, "total_tokens": 133, "cost": 1.33e-06}, "refusal": ""}
+{"event": "reserve", "id": "28a6f2234a03169c1434e4f20a952e2c", "kind": "embedding", "amount": 1000000, "label": "baai/bge-m3", "at": "2026-12-25T13:07:39.578974+00:00"}
+{"event": "result", "id": "28a6f2234a03169c1434e4f20a952e2c", "status": 200, "usage": {"prompt_tokens": 112, "total_tokens": 112, "cost": 1.12e-06}, "refusal": ""}
+{"event": "reserve", "id": "745944e7e6d92d972641af4fd23cfc8f", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-25T13:32:08.149207+00:00"}
+{"event": "result", "id": "745944e7e6d92d972641af4fd23cfc8f", "status": 200, "usage": {"prompt_tokens": 8552, "completion_tokens": 10, "total_tokens": 8562, "cost": 0.0012888}, "refusal": ""}
+{"event": "reserve", "id": "1c52fe6bb8fc8913d3a158b02376e147", "kind": "vision", "amount": 25000000, "label": "openai/gpt-4o-mini", "at": "2026-12-25T13:32:23.244130+00:00"}
+{"event": "result", "id": "1c52fe6bb8fc8913d3a158b02376e147", "status": 200, "usage": {"prompt_tokens": 19906, "completion_tokens": 75, "total_tokens": 19981, "cost": 0.0030309}, "refusal": ""}
+{"event": "reserve", "id": "891e2ac1642ed677a936bfa2d2dec7a9", "kind": "parser", "amount": 0, "label": "opendataloader-2.6.0-live-app", "at": "2026-12-25T13:33:45.227395+00:00"}
+{"event": "result", "id": "891e2ac1642ed677a936bfa2d2dec7a9", "status": 200, "usage": {"cost": 0}, "refusal": ""}

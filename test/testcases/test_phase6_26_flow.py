@@ -28,7 +28,7 @@ def test_pdf_parser_choices_match_operator_configuration_without_exposing_addres
             doc = upload_text(ingress, owner, dataset, planted_pdf(), "backend-source.pdf", mime="application/pdf")
             names = ok(api(ingress, "GET", "/api/v1/parser-backends", owner.token))["available"]
             assert "deepdoc" in names
-            assert all(name in {"deepdoc", "docling", "mineru", "tcadp", "somark", "opendataloader", "figure"} for name in names)
+            assert all(name in {"deepdoc", "docling", "mineru", "opendataloader", "figure"} for name in names)
             scene = Scene(ingress, owner, fake, dataset)
             with ChromeSession() as browser:
                 _set_viewport(browser)

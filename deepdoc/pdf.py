@@ -50,23 +50,6 @@ def count_pages(path: Path) -> int:
     return total
 
 
-def select_pages(path: Path, start: int, end: int) -> bytes:
-    """A new PDF holding only zero-based pages ``start``..``end - 1`` (audit R2 CR-03: a paid OCR job is sent only its task's pages)."""
-    with PDFIUM_LOCK:
-        source = _open(path)
-        selected = pdfium.PdfDocument.new()
-        try:
-            selected.import_pages(source, pages=list(range(start, end)))
-            buffer = io.BytesIO()
-            selected.save(buffer)
-        except PdfiumError:
-            raise FileDamaged() from None
-        finally:
-            selected.close()
-            source.close()
-    return buffer.getvalue()
-
-
 def page_sizes(path: Path) -> dict[str, list[float]]:
     """Displayed page size in PDF points per one-based page (the unit every external OCR box is converted to)."""
     with PDFIUM_LOCK:

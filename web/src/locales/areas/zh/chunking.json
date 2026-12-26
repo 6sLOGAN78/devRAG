@@ -93,8 +93,6 @@
         "deepdoc": "内置解析器（DeepDoc）",
         "docling": "Docling",
         "mineru": "MinerU",
-        "tcadp": "腾讯云 LKEAP",
-        "somark": "SoMark",
         "opendataloader": "OpenDataLoader",
         "figure": "图表说明",
         "backendUnavailable": "{{name}} 在此工作区中不可用。请联系管理员开通后再解析。",

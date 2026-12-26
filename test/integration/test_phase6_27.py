@@ -1,7 +1,7 @@
 # ruff: noqa: F401, F811  (pytest fixtures are imported by name from the neighbouring integration modules)
-"""PaddleOCR and Mistral OCR models against the real database, sealed keys, worker pipeline and DeepDoc (plan 06-27).
+"""Mistral OCR models against the real database, sealed keys, worker pipeline and DeepDoc (plan 06-27).
 
-The providers are the loopback fake from ``test.helpers.fake_provider``: the other end of the wire, never a stub of devRag code.
+The provider is the loopback fake from ``test.helpers.fake_provider``: the other end of the wire, never a stub of devRag code.
 No external provider is called and no real credential is used; keys are made-up and built from parts.
 """
 
@@ -42,7 +42,7 @@ def _save(account, fake, provider, model, limiter, settings=None, **extra):
                                                        models=(ModelRequest(model, "ocr"),), **extra), limiter=limiter)
 
 
-@pytest.mark.parametrize(("provider", "model", "probe_path"), [("Mistral", "mistral-ocr-2505", "/v1/ocr"), ("PaddleOCR", "PP-StructureV3", "/api/v2/ocr/jobs")])
+@pytest.mark.parametrize(("provider", "model", "probe_path"), [("Mistral", "mistral-ocr-2505", "/v1/ocr")])
 def test_provider_probe_seals_key_and_only_the_owning_workspace_can_run_it(account, fake, provider_limiter, provider, model, probe_path):
     settings = make_settings()
     saved = _save(account, fake, provider, model, provider_limiter, settings=settings)
@@ -65,7 +65,7 @@ def test_provider_probe_seals_key_and_only_the_owning_workspace_can_run_it(accou
     assert base.fake_key() not in repr(bundle)
 
 
-@pytest.mark.parametrize(("provider", "model"), [("Mistral", "fake-401"), ("PaddleOCR", "fake-401")])
+@pytest.mark.parametrize(("provider", "model"), [("Mistral", "fake-401")])
 def test_a_refused_probe_stores_nothing_and_never_echoes_the_key(account, fake, provider_limiter, provider, model):
     with pytest.raises(ServiceError) as refused:
         _save(account, fake, provider, model, provider_limiter)
@@ -74,14 +74,14 @@ def test_a_refused_probe_stores_nothing_and_never_echoes_the_key(account, fake, 
     assert base.fake_key() not in refused.value.message
 
 
-@pytest.mark.parametrize("provider", ["Mistral", "PaddleOCR"])
+@pytest.mark.parametrize("provider", ["Mistral"])
 def test_a_latest_alias_is_refused_before_any_provider_call(account, fake, provider_limiter, provider):
     with pytest.raises(ServiceError):
         _save(account, fake, provider, "model-latest", provider_limiter)
     assert not [r for r in fake.requests if r.method == "POST"] and models.list_models(account.tenant_id, "ocr") == []
 
 
-@pytest.mark.parametrize(("backend", "provider", "model"), [("mistral", "Mistral", "mistral-ocr-2505"), ("paddleocr", "PaddleOCR", "PP-StructureV3")])
+@pytest.mark.parametrize(("backend", "provider", "model"), [("mistral", "Mistral", "mistral-ocr-2505")])
 def test_worker_indexes_ocr_text_from_the_selected_model_type(world, fake, backend, provider, model):
     from test.conftest import stack_env
 
@@ -98,17 +98,13 @@ def test_worker_indexes_ocr_text_from_the_selected_model_type(world, fake, backe
     text = "\n".join(row["content_with_weight"] for row in rows)
     assert result.chunk_count == len(rows) >= 1
     assert "Lighthouse 52" in text and "Owner 73 keeps the light." in text and "Page 3 text" in text
-    ocr_calls = [r for r in fake.requests if r.method == "POST" and r.path in {"/v1/ocr", "/api/v2/ocr/jobs"}]
+    ocr_calls = [r for r in fake.requests if r.method == "POST" and r.path == "/v1/ocr"]
     assert len(ocr_calls) == 1  # the whole PDF goes out once
     assert world.api_key in ocr_calls[0].headers["authorization"]
-    if backend == "paddleocr":  # boxes are scaled from the 1190 x 1684 pixel canvas to 595 x 842 points
-        positions = [row["position_int"] for row in rows if "Lighthouse 52" in row["content_with_weight"]]
-        assert positions and positions[0][0][0] == 1
-    else:
-        assert all(row["position_int"] == [] for row in rows)  # Mistral supplies no geometry; none is invented
+    assert all(row["position_int"] == [] for row in rows)  # Mistral supplies no geometry; none is invented
 
 
-@pytest.mark.parametrize(("backend", "ref"), [("mistral", "PP-StructureV3@PaddleOCR"), ("paddleocr", "mistral-ocr-2505@Mistral"), ("mistral", "")])
+@pytest.mark.parametrize(("backend", "ref"), [("mistral", "gpt-4o@OpenAI"), ("mistral", "")])
 def test_selection_without_a_matching_model_fails_typed_without_any_provider_call_or_fallback(world, fake, caplog, backend, ref):
     from test.conftest import stack_env
 
@@ -120,21 +116,21 @@ def test_selection_without_a_matching_model_fails_typed_without_any_provider_cal
     begin_run(doc)
     failure = pipeline_base.fails(world, task, caplog, deps=world.deps(settings=settings))
     assert failure.code == "model_unavailable"
-    assert not [r for r in fake.requests if r.path in {"/v1/ocr", "/api/v2/ocr/jobs"}]
+    assert not [r for r in fake.requests if r.path == "/v1/ocr"]
     assert indexed(world, doc_id=[doc]) == []
 
 
-def test_a_failed_provider_job_is_typed_and_replays_nothing(world, fake):
+def test_a_refused_provider_call_is_typed_and_replays_nothing(world, fake):
     from test.conftest import stack_env
 
-    models.save_instance(world.settings.llm, world.owner.tenant_id, "PaddleOCR", "default", api_key=world.api_key, api_base=fake.root, api_version=None,
-                         models=[models.NewModel("fake-ocr-failed", "ocr", None, 8192)], replace_key=True)
+    models.save_instance(world.settings.llm, world.owner.tenant_id, "Mistral", "default", api_key=world.api_key, api_base=fake.root, api_version=None,
+                         models=[models.NewModel("fake-401", "ocr", None, 8192)], replace_key=True)
     token = stack_env().get("DEEPDOC_API_TOKEN")
     settings = replace(world.settings, deepdoc=DeepDocSettings(url="http://127.0.0.1:9390", api_token=token))
-    doc = add_document(world, "scan.pdf", PDF, parser_config={"layout_recognize": "paddleocr", "ocr_model": "fake-ocr-failed@PaddleOCR"})
+    doc = add_document(world, "scan.pdf", PDF, parser_config={"layout_recognize": "mistral", "ocr_model": "fake-401@Mistral"})
     task = add_task(doc)
     begin_run(doc)
     with pytest.raises(Exception) as failure:
         run_task(world, task, deps=world.deps(settings=settings))
     assert getattr(failure.value, "code", "") == "provider_refused"
-    assert indexed(world, doc_id=[doc]) == [] and len([r for r in fake.requests if r.path == "/api/v2/ocr/jobs"]) == 1
+    assert indexed(world, doc_id=[doc]) == [] and len([r for r in fake.requests if r.path == "/v1/ocr"]) == 1

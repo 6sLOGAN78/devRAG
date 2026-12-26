@@ -104,6 +104,28 @@ def test_real_docx_caption_deduplicates_embedded_images(ingress, repo_root, live
     assert image.status_code == 200 and image.content.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_real_pptx_caption_deduplicates_embedded_images(ingress, repo_root, live_vision_workspace):
+    owner, model = live_vision_workspace
+    dataset = ok(create(ingress, owner))["id"]
+    fixture = repo_root / "test/fixtures/phase6/figures-duplicate.pptx"
+    doc = upload_text(ingress, owner, dataset, fixture.read_bytes(), fixture.name,
+                      mime="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    route = f"/api/v1/datasets/{dataset}/documents/{doc['id']}"
+    ok(api(ingress, "PATCH", route, owner.token, body={"parser_config": {"office_image_model": model}}))
+    assert start_parse(ingress, owner, dataset, [doc["id"]]).status_code == 200
+    assert_parse_done(ingress, owner, dataset, doc["id"])
+    chunks = chunk_texts(api, ingress, owner.token, dataset, doc["id"])
+    assets = ok(api(ingress, "GET", route, owner.token))["assets"]
+    assert len(assets) == 1
+    caption = assets[0]["caption"]
+    print("PPTX caption:", caption)
+    assert "orchard" in caption.lower() and "9100" in caption.replace(",", "") and "52" in caption
+    assert any(caption in chunk["text"] for chunk in chunks)
+    assert any("IMAGE ARCHIVE FACT: orchard harvest 9100 kilograms." in chunk["text"] for chunk in chunks)
+    image = api(ingress, "GET", f"/api/v1/documents/images/{assets[0]['id']}", owner.token)
+    assert image.status_code == 200 and image.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
 @pytest.fixture(scope="module")
 def live_chat_workspace(ingress):
     assert os.environ.get("PHASE6_LIVE_RUN") == "20261220", "Select the approved Phase 6 packet explicitly"

@@ -6328,7 +6328,7 @@
             "description": ""
           }
         },
-        "summary": "The configured names the acting workspace may use; provider addresses, tokens and the operator's lists stay server-side."
+        "summary": "The configured parser names; provider addresses and tokens stay server-side."
       }
     },
     "/api/v1/pipelines": {

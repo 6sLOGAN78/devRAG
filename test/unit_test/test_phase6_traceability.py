@@ -19,7 +19,7 @@ RANGES = [("PARSE", 4, 9), ("PARSE", 11, 11), ("PARSE", 14, 26),
 REQUIREMENTS = {f"{prefix}-{number:02d}" for prefix, first, last in RANGES for number in range(first, last + 1)}
 METHODS = {"naive", "paper", "book", "laws", "presentation", "table", "qa", "resume",
            "picture", "manual", "email", "tag", "one", "audio"}
-OPTIONAL_BACKENDS = {"docling", "mineru", "paddleocr", "mistral", "tcadp", "somark", "opendataloader", "figure"}
+OPTIONAL_BACKENDS = {"docling", "mineru", "mistral", "opendataloader", "figure"}
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 ROUTES = {("GET", "/api/v1/pipelines"), ("GET", "/api/v1/pipelines/{id}"),
           ("GET", "/api/v1/datasets/{id}/tags"), ("DELETE", "/api/v1/datasets/{id}/tags"),

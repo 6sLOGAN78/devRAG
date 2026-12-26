@@ -19,7 +19,7 @@ from rag.parsers.tags import tag_label
 
 MAX_PARSER_CONFIG = 4096
 MAX_DELIMITER = 64
-PDF_BACKENDS = frozenset({"deepdoc", "docling", "mineru", "paddleocr", "mistral", "tcadp", "somark", "opendataloader", "figure"})
+PDF_BACKENDS = frozenset({"deepdoc", "docling", "mineru", "mistral", "opendataloader", "figure"})
 
 
 class ParserConfig(BaseModel):

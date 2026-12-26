@@ -172,7 +172,7 @@ describe("Models page structure (UI-37, D-15)", () => {
     renderPage();
     await screen.findByTestId("provider-row-openai");
     const ids = screen.getAllByTestId(/^provider-row-/).map((el) => el.getAttribute("data-testid"));
-    expect(ids).toEqual(["provider-row-deepdoc", "provider-row-openai", "provider-row-azure-openai", "provider-row-ollama", "provider-row-openrouter", "provider-row-openai-compatible", "provider-row-paddleocr", "provider-row-mistral"]);
+    expect(ids).toEqual(["provider-row-deepdoc", "provider-row-openai", "provider-row-azure-openai", "provider-row-ollama", "provider-row-openrouter", "provider-row-openai-compatible", "provider-row-mistral"]);
     expect(within(rowOf("openai")).getByText("OpenAI")).toBeInTheDocument();
     expect(within(rowOf("azure-openai")).getByText("Azure OpenAI")).toBeInTheDocument();
     expect(within(rowOf("openai-compatible")).getByText("OpenAI-compatible")).toBeInTheDocument();
@@ -195,7 +195,6 @@ describe("Models page structure (UI-37, D-15)", () => {
       "Change the key for OpenRouter",
       "Delete OpenRouter credentials",
       "Set up OpenAI-compatible",
-      "Set up PaddleOCR",
       "Set up Mistral",
       null,
     ]);

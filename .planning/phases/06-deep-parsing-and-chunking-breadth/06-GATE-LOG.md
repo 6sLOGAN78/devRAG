@@ -101,3 +101,28 @@ Free space rose from 3.60 to 6.93 GiB after clearing the Go build cache, 12 inac
 ### December 20 OpenDataLoader verification and disk recovery
 
 Docker reclaimed 10.85 GB of unused build cache. Container IDs, tagged images and volume names matched across cleanup. Free disk rose from 5.12 GiB to 16.16 GiB before acquisition and settled near 14 GiB with the pinned runtime retained. The [approved one-page OpenDataLoader trial](06-29-ODL-VERIFICATION.md) passed. The retained response passed the DeepDoc regression and a separate Chrome-to-index replay. Normal Compose settings were restored. All nine services were healthy, 45 focused checks passed in 28.31 s, and CI passed 7/7. The allowance now records 2/6 parser submissions, with $0 incremental spend. The real cloud services and the live application journey remain open. No further OpenDataLoader conversion is covered by this single-test approval.
+
+### December 25 cloud services reduced to Mistral
+
+- The user withdrew Tencent, SoMark and hosted PaddleOCR (R-259). They were removed on branch `feat/mistral-only-cloud-ocr`.
+- Live Mistral attempt: the key is valid, but the provider refused with HTTP 402 because API pay-as-you-go is off on the account's Free plan. No page was processed. Two reservations were recorded with cost 0.
+- Live SoMark attempt: failed with `native_unavailable`; one reservation recorded. Parser submissions are now 5 of the 6 approved on December 20.
+- Images: Docker Hub was unreachable, so the app and DeepDoc images were refreshed from the existing local images with the new source and a new web build. Dependencies and the Go binary did not change. A full build from the Dockerfiles is still to be repeated.
+- Full Python integration on the refreshed images, `-m 'integration and not live_model'`: 1,028 passed, 1 deselected in 1,200.52 s.
+- The user approved a seventh parser submission on December 25 for the live Mistral check. The second live Mistral attempt was refused at the provider save check (`provider_refused`; the app does not log Mistral's status code). Mistral's account page showed API pay-as-you-go off and no payment method just before it. The 3-page PDF was not sent. Both reservations are recorded with cost 0, so all 7 approved submissions are now reserved and the live Mistral check stays open.
+- The user chose on December 25 to skip the live Mistral check for now and continue. Mistral stays selectable and is recorded as not verified against the real service. This is a deferral, not a pass.
+- Source highlights: the 2 px border inside each box covered small text. It is now a 1 px outline outside the box (`page-preview.tsx`, with a regression test). Two Phase 6 Chinese strings now use 你 like most of the app.
+- After redeploy: web unit project 2,248 passed; TypeScript passed. Phase 6 browser flows, run in three parallel groups: 35 passed, 3 timed out (06-19, 06-26, 06-27). Those three files then passed alone (5 passed).
+
+### December 25 closing run
+
+| Check | Result |
+| --- | --- |
+| Real PPTX caption, `test_real_pptx_caption_deduplicates_embedded_images` | 1 passed in 39.20 s; 2 of the 3 newly approved vision calls used, 0.0043 USD |
+| Live OpenDataLoader 2.6.0 through the whole application | 1 passed in 43.77 s; one conversion request, cost 0; service stopped and normal settings restored |
+| E2E, `e2e and not serial and not live_model`, two halves | 438 passed in 570.67 s and 577 passed in 1,044.88 s, 1,015 in total |
+| E2E, `e2e and serial and not live_model` | 13 passed in 240.82 s |
+| Python unit; web unit | 2,948 passed, 8 skipped; 2,248 passed |
+| `PHASE6_GATE=1` records and traceability; CI; OpenAPI; security and async lint | 10 passed; 7/7; current; passed |
+
+The first run of the 577-test half failed in many places because the host disk filled to 94 MB free. It was stopped and rerun in full after space was freed. The full integration suite (1,028 passed) ran before the citation (R-300) and highlight fixes; afterwards the 24 chat integration tests passed. Go code did not change and Go tests were not rerun. A clean image build from the Dockerfiles was not done.

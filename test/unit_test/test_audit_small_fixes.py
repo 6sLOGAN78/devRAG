@@ -6,11 +6,10 @@ import zipfile
 from types import SimpleNamespace
 
 
-
 import pytest
 
 from rag.llm.errors import ModelException
-from rag.parsers.backends import mistral, paddleocr
+from rag.parsers.backends import mistral
 from rag.parsers.types import ParseReport, SourceFile
 from test.helpers.office_files import make_docx
 
@@ -55,10 +54,6 @@ def test_mistral_refuses_an_answer_that_leaves_pages_out():
     with pytest.raises(ModelException):
         mistral.normalize({"pages": [page]}, {1: (100.0, 100.0), 2: (100.0, 100.0)}, {1, 2})
     assert mistral.normalize({"pages": [page]}, {1: (100.0, 100.0)}, {1}).blocks
-
-
-def test_paddleocr_job_ids_must_match_whole():
-    assert paddleocr._JOB_ID.fullmatch("job-1") and not paddleocr._JOB_ID.fullmatch("job-1\n")
 
 
 def test_starting_a_job_reconciles_only_its_own_dataset(monkeypatch):
